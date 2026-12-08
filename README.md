@@ -1,33 +1,33 @@
 # NovaTradeCore
 
-Сервис приёма нормализованных сделок и детерминированной оценки риска на Django 5.2 LTS, Python 3.12/3.13 и PostgreSQL. [English](README_EN.md).
+A service for normalized trade ingestion and deterministic risk assessment using Django 5.2 LTS, Python 3.12/3.13 and PostgreSQL. English · [Русский](README_RU.md).
 
-API проверяет сервисный Bearer-токен, ограничивает частоту запросов и валидирует денежные значения перед записью. Расчёты используют `Decimal`; числовые значения передаются в JSON строками. Приложение имеет ASGI-интерфейс, а транзакции Django ORM выполняются через `sync_to_async` в потоке. Брокер сообщений, WebSocket-алерты и автоматическая генерация TypeScript не реализованы.
+The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. A message broker, WebSocket alerts and automatic TypeScript generation are not implemented.
 
-## Запуск для разработки
+## Development setup
 
-Нужны Docker с Compose v2, `make` и Python 3.12+. Для локальных проверок установите [uv](https://docs.astral.sh/uv/); версия CI — 0.12.23.
+Install Docker with Compose v2, `make` and Python 3.12+. Local checks also require [uv](https://docs.astral.sh/uv/); CI uses version 0.12.23.
 
 ```bash
 git clone https://github.com/Artem7898/novatradecore.git
 cd novatradecore
-make init       # создаёт .env со случайными секретами; не перезаписывает существующий файл
-make up         # сервисы, сборка, отдельный release (migrate + collectstatic), затем приложение
+make init       # generates .env secrets without overwriting an existing file
+make up         # services, build, explicit release (migrate + collectstatic), then app
 ```
 
-API доступен на `http://127.0.0.1:8000`; `/health/live/` проверяет процесс, `/health/ready/` — доступ к БД и кэшу. Compose для разработки использует reload и bind mount исходников. PostgreSQL и Redis не публикуются во внешнюю сеть. Пользователи админ-панели не создаются автоматически:
+The API listens at `http://127.0.0.1:8000`. `/health/live/` checks the process; `/health/ready/` checks database and cache access. Development Compose uses source bind mounts and reload. PostgreSQL and Redis are not published externally. Admin users are created explicitly:
 
 ```bash
 docker compose run --rm web python manage.py createsuperuser
 ```
 
-`.env` содержит секреты и исключён из Git и Docker build context. `.env.example` описывает переменные, но не является готовой конфигурацией с общими паролями. Не передавайте `.env` в отчёты и журналы.
+`.env` contains secrets and is excluded from Git and the Docker build context. `.env.example` documents configuration without shared default passwords. Do not include `.env` in logs or reports.
 
 ## API
 
 `POST /api/v1/trades/ingest/`
 
-Заголовки: `Authorization: Bearer <service-token>` и `Content-Type: application/json`. Используйте значение токена из своей конфигурации `INGEST_API_TOKENS`; не записывайте его в исходники или историю команд.
+Send `Authorization: Bearer <service-token>` and `Content-Type: application/json`. Use a token configured in `INGEST_API_TOKENS`; do not put credentials in source files or shell history.
 
 ```json
 {
@@ -40,31 +40,31 @@ docker compose run --rm web python manage.py createsuperuser
 }
 ```
 
-Контракт входных данных:
+Input contract:
 
-- `price` и `quantity` — JSON-строки с положительными конечными десятичными значениями: до 11 цифр до точки и до 9 после неё (20 всего). Экспоненциальная запись и ведущий знак не принимаются. JSON numbers, `NaN`, бесконечность и значения вне диапазона отклоняются.
-- `symbol` имеет формат `BASE/QUOTE`; поддерживаются котировки `USD`, `USDT`, `USDC`. Идентификаторы не могут быть пустыми или содержать пробелы; `exchange_id` — до 50, `trade_id` — до 100 символов.
-- `side` — `BUY` или `SELL`. Неизвестные поля отклоняются.
-- `(exchange_id, trade_id)` — ключ идемпотентности. Повтор должен содержать те же данные сделки.
+- `price` and `quantity` are positive finite decimal **strings** with at most 11 integer and 9 fractional digits (20 total). Exponent notation and a leading sign are rejected. JSON numbers, `NaN`, infinity and out-of-range values are rejected.
+- Symbols use `BASE/QUOTE`; supported quotes are `USD`, `USDT` and `USDC`. Identifiers must be nonblank and contain no whitespace; `exchange_id` is limited to 50 and `trade_id` to 100 characters.
+- `side` is `BUY` or `SELL`. Unknown fields are rejected.
+- `(exchange_id, trade_id)` is the idempotency key. A replay must contain the same trade data.
 
-В ответе возвращаются `id`, `symbol`, `side`, `price`, `quantity`, `notional`, `quote_currency`, `risk` и `created_at`. Десятичные значения сериализуются строками. `notional = price × quantity` — стоимость сделки в валюте котировки, **не P&L**. Прибыль, себестоимость позиции и комиссии этот сервис не рассчитывает. Для порога риска USD/USDT/USDC принимаются в номинальном соотношении 1:1; это не FX-конвертация и не оценка отклонения stablecoin от привязки.
+Responses contain `id`, `symbol`, `side`, `price`, `quantity`, `notional`, `quote_currency`, `risk` and `created_at`. Decimal values are JSON strings. `notional = price × quantity` is the trade value in its quote currency, **not P&L**. Position cost basis, profit and fees are not calculated. The risk threshold treats USD/USDT/USDC at nominal 1:1 parity; no FX conversion or stablecoin depeg assessment is performed.
 
-Текущие правила риска: стоимость строго больше 1 000 000 единиц котировки добавляет 60 баллов, количество строго больше 10 000 — 40 баллов. Сделка считается high risk при сумме от 50 баллов. Это простые пороги, которые следует согласовать с бизнес-правилами до использования в торговых решениях.
+Current risk rules add 60 points for notional strictly above 1,000,000 quote units and 40 points for quantity strictly above 10,000. A score of at least 50 is high risk. These simple thresholds need business approval before use in trading decisions.
 
-| HTTP | Значение |
+| HTTP | Meaning |
 |---|---|
-| 201 | Новая сделка сохранена |
-| 200 | Идентичное событие уже сохранено |
-| 401 | Bearer-токен отсутствует или неверен |
-| 409 | Тот же ключ события содержит другие данные |
-| 413 | Тело запроса превышает 64 КиБ |
-| 422 | Некорректный JSON или нарушение входного контракта |
-| 429 | Превышен лимит клиента; см. `Retry-After` |
-| 503 | Зависимость сервиса недоступна |
+| 201 | New trade persisted |
+| 200 | Identical event already exists |
+| 401 | Missing or invalid Bearer token |
+| 409 | Existing event key has different trade data |
+| 413 | Request body exceeds 64 KiB |
+| 422 | Invalid JSON or input contract violation |
+| 429 | Client rate limit exceeded; see `Retry-After` |
+| 503 | A service dependency is unavailable |
 
-## Окружение и проверки
+## Environment and checks
 
-Зависимости фиксируются в `uv.lock`; `package-lock.json` для Python не используется. `dev` — группа по умолчанию, `load` устанавливается отдельно.
+`uv.lock` fixes Python dependencies; `package-lock.json` is not used for Python. `dev` is the default dependency group; install the `load` group separately.
 
 ```bash
 uv sync --frozen
@@ -72,29 +72,47 @@ uv run --frozen ruff check .
 uv run --frozen ruff format --check .
 uv run --frozen pyright
 uv run --frozen pytest --cov --cov-report=term-missing
-uv run --frozen python manage.py makemigrations --check --dry-run
+uv run --frozen python manage.py makemigrations --check --dry-run --settings=config.settings.test
 uv run --frozen pre-commit install
 ```
 
-Тестовые настройки по умолчанию используют изолированную SQLite БД и локальный кэш. Они подходят для быстрых проверок; PostgreSQL-специфичное поведение проверяется отдельно. Для локальной PostgreSQL задайте `TEST_DATABASE_ENGINE=postgresql`, `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`. Тестовый пользователь БД должен иметь право создавать тестовую базу. CI запускает тесты с PostgreSQL 16 и Redis 7 на Python 3.12/3.13, проверяет типы, форматирование, миграции, сборку wheel и Docker, зависимости и покрытие.
+Test settings default to isolated SQLite and local cache for fast checks. PostgreSQL-specific behavior requires PostgreSQL tests. Set `TEST_DATABASE_ENGINE=postgresql` and `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD` for a local PostgreSQL instance; the test user needs permission to create a test database. CI runs Python 3.12/3.13 with PostgreSQL 16 and Redis 7 and checks types, formatting, migrations, wheel/Docker builds, dependencies and coverage.
 
-Обновление зависимостей выполняйте через `uv lock`, затем повторяйте проверки. Для аудита всех зафиксированных зависимостей, включая test/load:
+Update dependencies with `uv lock`, then rerun checks. Audit all locked dependencies, including test/load tools, with:
 
 ```bash
 uv export --frozen --all-groups --no-emit-project --format requirements-txt --output-file /tmp/novatrade-requirements.txt
 uv run --frozen pip-audit --disable-pip --no-deps --require-hashes -r /tmp/novatrade-requirements.txt
 ```
 
-## Production и измерения
+## Production and measurements
 
-Используйте отдельный `docker-compose.production.yml`, TLS на доверенном reverse proxy и собственные секреты. Production-настройки требуют явных `SECRET_KEY`, `ALLOWED_HOSTS`, `INGEST_API_TOKENS`, пароля БД и `REDIS_URL`. Миграции выполняются отдельным Compose-сервисом `release` с ролью владельца таблиц до запуска приложения; runtime-роль БД ограничена DML. Для production также нужны отдельные `MIGRATION_DATABASE_USER`, `MIGRATION_DATABASE_PASSWORD` и `POSTGRES_ADMIN_PASSWORD`. Существующий PostgreSQL volume требует предварительного provisioning ролей. Обновление выполняется в окне обслуживания: остановите ingestion и все старые реплики до миграции `0003`; helper останавливает только локальный Compose web. Записи сделок в admin доступны только для чтения. [Runbook](docs/operations.md) описывает запуск, ротацию ключей, резервные копии и ограничения отката.
+Use the separate `docker-compose.production.yml`, a trusted TLS reverse proxy and deployment-specific secrets. Production requires explicit `SECRET_KEY`, `ALLOWED_HOSTS`, `INGEST_API_TOKENS`, database password and `REDIS_URL`. Run migrations through the separate Compose `release` service with a table-owner role before starting the application; the runtime database role is restricted to DML. Production additionally requires `MIGRATION_DATABASE_USER`, `MIGRATION_DATABASE_PASSWORD` and `POSTGRES_ADMIN_PASSWORD`. An existing PostgreSQL volume requires reviewed role provisioning first. Use a maintenance window: pause ingestion and stop all old replicas before migration `0003`; the helper stops only its local Compose web service. Trade records are read-only in admin. The [operations runbook](docs/operations.md) covers deployment, token rotation, backups and rollback limitations.
 
-Для нагрузки установите `uv sync --frozen --group load` и используйте `make benchmark`; для удалённого стенда задайте `BENCHMARK_TOKEN`; локально скрипт также умеет читать ключ `local-ingestor` из собственной `.env`. Параметры, формат результатов и порядок измерения описаны в [runbook](docs/operations.md#нагрузочные-измерения). Пропускная способность зависит от окружения и должна измеряться с учётом ошибок и задержек.
+For load measurements, run `uv sync --frozen --group load`, then `make benchmark`. Set `BENCHMARK_TOKEN` for a remote target; the script can also read `local-ingestor` from the local `.env`. Parameters and output are documented in the [runbook](docs/operations.md#нагрузочные-измерения). Throughput must be measured for the actual deployment, including failures and latency.
 
-Исторический CSV `Locust_2026-05-01-14h15_…csv` оставлен для воспроизводимости аудита: 33 711 запросов, 15 837 ошибок (46,98%), p95 270 мс. Он относится к прежней реализации и не подтверждает производительность текущей версии. Обещаний HFT, zero-downtime или 15K записей/с проект не даёт.
+The historical `Locust_2026-05-01-14h15_…csv` is retained as audit evidence: 33,711 requests, 15,837 failures (46.98%), p95 270 ms. It describes the old implementation and does not establish current performance. HFT throughput, zero downtime and 15K writes/s are not promised.
 
-[Архитектура](architecture.mmd) · [План модернизации и внешние действия](docs/modernization.md)
+[Architecture](architecture.mmd) · [Modernization status and external actions](docs/modernization.md)
 
-## Лицензия
+## Documentation
 
-**Proprietary — все права защищены.** Автор: Артем Алимпиев, [ORCID](https://orcid.org/0009-0007-6740-7242). Использование и распространение требуют разрешения правообладателя.
+The detailed documentation is in Russian and describes the implemented behavior:
+
+| Guide | Contents |
+|---|---|
+| [Documentation index](docs/README.md) | Reading paths, repository map and scope |
+| [Architecture](docs/architecture.md) | Modules, request flow, transactions, data model and limitations |
+| [API reference](docs/api.md) | Authentication, payloads, responses, errors and retries |
+| [Configuration](docs/configuration.md) | Environment variables, settings, credentials and security controls |
+| [Development and testing](docs/development.md) | Frozen environments, checks, integration tests and CI |
+| [Operations](docs/operations.md) | Deployment, migrations, backups, health and load measurements |
+| [Dependencies and pull requests](docs/dependency-management.md) | Update policy and review of the open dependency PRs |
+| [Modernization](docs/modernization.md) | Completed changes, infrastructure actions and decisions after measurements |
+| [Changelog](CHANGELOG.md) | Recorded changes and client-facing compatibility notes |
+
+Supported Python versions are **3.12 and 3.13** (`>=3.12,<3.14`). Runtime dependencies, development tools and optional load tools are declared in `pyproject.toml`. Keep the lockfile when installing or building; do not replace security checks with ignored advisories.
+
+## License
+
+**Proprietary — all rights reserved.** Author: Artem Alimpiev, [ORCID](https://orcid.org/0009-0007-6740-7242). Use and redistribution require the rights holder's authorization.

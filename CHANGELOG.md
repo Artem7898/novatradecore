@@ -1,0 +1,63 @@
+# Changelog
+
+This file records changes verified from the repository history. The project version is `2.0.0` in `pyproject.toml`; dated maintenance entries below do not imply a new package version, Git tag or published GitHub Release. Dates refer to merges into `master`, except for the initial repository snapshot.
+
+## Unreleased
+
+### Documentation
+
+- Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.
+- Add a documentation index and guides for architecture, the data model, API contracts, configuration, local development, testing, deployment and dependency updates.
+- Expand the operations runbook and document the purpose and review requirements of existing dependency pull requests.
+- Start this changelog from the recorded project history.
+
+## 2026-12-08 — Maintenance
+
+### Security
+
+- Update the locked transitive dependency `filelock` from `4.2.6` to `4.3.3` to address the advisories reported by the dependency audit. Keep the all-groups, hash-checked audit enabled without advisory exclusions. ([#23](https://github.com/Artem7898/novatradecore/pull/23))
+
+### Build
+
+- Update the Docker builder's uv image from `0.12.23` to `0.13.12`. The uv version selected by the GitHub workflows remains `0.12.23`. ([#21](https://github.com/Artem7898/novatradecore/pull/21))
+
+## 2026-11-04 — Maintenance
+
+### Dependencies
+
+- Restrict automatic Dependabot updates of the Docker Python image to the selected patch series. Minor and major Python transitions require coordinated review of the project constraints, image and CI matrix. ([#10](https://github.com/Artem7898/novatradecore/pull/10))
+
+## 2.0.0 — 2026-11-01
+
+The modernization was merged in [#1](https://github.com/Artem7898/novatradecore/pull/1).
+
+### Breaking API and data changes
+
+- Require configured service Bearer tokens and apply admission limits per configured client.
+- Accept positive, finite price and quantity values as plain decimal JSON strings with at most 11 integer and 9 fractional digits; reject unsupported symbols, unknown fields and malformed identifiers.
+- Return exact `notional = price × quantity` and `quote_currency`. Retain historical `pnl` in storage only; the service does not calculate or return profit, position cost basis or fees.
+- Restrict quote markets to USD, USDT and USDC with nominal 1:1 treatment for the simple risk thresholds.
+- Use `(exchange_id, trade_id)` as the event key. Return `201` for a new trade, `200` for an identical replay and `409` for a conflicting replay.
+- Introduce financial data validation/backfill, database constraints and the symbol/time index migration. Existing installations require a backup, data preflight and a maintenance window before migration `0003`.
+
+### Application and security
+
+- Share transactional ingestion between the HTTP adapter and bounded internal batches; keep Django ORM transactions on a thread-sensitive synchronous boundary.
+- Add deterministic Decimal risk calculations and preserve reasons with persisted trade assessments.
+- Make trade administration read-only; add liveness and database/cache readiness endpoints.
+- Validate production credentials and configuration, fail closed on admission-cache failures and redact dependency errors in HTTP responses and logs.
+
+### Development and delivery
+
+- Adopt Django 5.2 LTS, supported Python 3.12/3.13 environments, `pyproject.toml` dependency groups and `uv.lock`.
+- Add regression, property-based and PostgreSQL/Redis integration tests; configure Ruff, strict Pyright, Bandit, dependency auditing and pre-commit hooks.
+- Add CI for both supported Python versions, migration-state checks, coverage, wheel inspection, dependency auditing and Docker builds.
+- Separate development and production Compose setups, migration and runtime database roles, and the explicit release step; run the application image without root privileges.
+- Add an authenticated benchmark that records successful throughput, failures and latency without asserting a production capacity target.
+
+## 1.0.0 — 2026-05-01
+
+- Initial repository implementation of trade ingestion, risk services, Django models, Docker configuration and a Locust workload. Version `1.0.0` is present in the initial project metadata.
+- The retained Locust CSV describes this historical implementation, including failed requests; it is not a benchmark of version `2.0.0`.
+
+Future changes should be added under **Unreleased**, grouped by their effect. On release, record the actual version/date and explain API or migration incompatibilities. Open pull requests are proposals and are not completed changes.

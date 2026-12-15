@@ -144,3 +144,11 @@ structlog.configure(
 NOVA_DEMO_DASHBOARD = env_bool("NOVA_DEMO_DASHBOARD", False)
 NOVA_DEMO_RPC = env_bool("NOVA_DEMO_RPC", False)
 NOVA_METRICS_TOKEN = os.getenv("NOVA_METRICS_TOKEN", "")
+
+# Durable notifications are opt-in. The HTTP writer never connects to the stream.
+NOVA_OUTBOX_ENABLED = env_bool("NOVA_OUTBOX_ENABLED", False)
+NOVA_OUTBOX_NAMESPACE = os.getenv("NOVA_OUTBOX_NAMESPACE", "novatrade")
+NOVA_OUTBOX_REDIS_URL = os.getenv("NOVA_OUTBOX_REDIS_URL") or os.getenv("REDIS_URL", "")
+NOVA_OUTBOX_CAPACITY = env_int("NOVA_OUTBOX_CAPACITY", 10_000)
+NOVA_OUTBOX_MAX_ATTEMPTS = env_int("NOVA_OUTBOX_MAX_ATTEMPTS", 5, maximum=32)
+NOVA_OUTBOX_ACK_SECONDS = env_int("NOVA_OUTBOX_ACK_SECONDS", 60, maximum=86400)

@@ -3,6 +3,10 @@
 This file records changes verified from the repository history. The project version is `2.0.0` in `pyproject.toml`; dated maintenance entries below do not imply a new package version, Git tag or published GitHub Release. Dates refer to merges into `master`, except for the initial repository snapshot.
 
 ## Unreleased
+
+### Delivery
+
+- Add opt-in transactional outbox and a Redis Streams worker in 0007. Track bounded retries of signed risk and conflict webhooks in 0008. Delivery is at least once.
 ### Capacity and recovery
 
 - Add opt-in bounded psycopg pooling, a local HTTP workload, and separate recovery, canary and partition experiments. The 300/s target remains open.

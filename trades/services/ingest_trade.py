@@ -8,12 +8,17 @@ from django.db import close_old_connections, transaction
 from trades.domain.money import calculate_notional
 from trades.models import RiskDecision, Trade
 from trades.schemas.requests import TradeSchemaIn
+from trades.services.events import enqueue
 from trades.services.risk_engine import RiskEngineService
 from trades.telemetry import correlation_id, span
 
 
 class TradeConflictError(ValueError):
     """An event key was reused with different trade data."""
+
+    def __init__(self, trade: Trade) -> None:
+        super().__init__("The event key already exists with different trade data")
+        self.trade = trade
 
 
 class IngestTradeService:
@@ -41,10 +46,11 @@ class IngestTradeService:
             data.price,
             data.quantity,
         ):
-            raise TradeConflictError("The event key already exists with different trade data")
+            raise TradeConflictError(trade)
         if created:
             with span("risk"):
                 self._record_decision(data, trade)
+                enqueue(trade)
         return trade, created
 
     def _record_decision(self, data: TradeSchemaIn, trade: Trade) -> None:

@@ -4,6 +4,10 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Accounting
+
+- Add versioned long-only books, FIFO, LIFO, average cost, explicit FX and atomic balance reconciliation in migration 0005. The v1 trade endpoint has no automatic posting.
+
 ### Solana
 
 - Add read-only mainnet finality checks and separate Jupiter v6 routes from Raydium, Meteora and Orca swap legs. Keep the offline WSOL/USDC interface and include a reason with every verification status.

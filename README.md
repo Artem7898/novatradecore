@@ -190,3 +190,5 @@ Supported Python versions are **3.12 and 3.13** (`>=3.12,<3.14`). Runtime depend
 NovaTradeCore is licensed under the [MIT License](LICENSE).
 
 Copyright © 2026 Artem Alimpiev ([ORCID](https://orcid.org/0009-0007-6740-7242)).
+
+[Position accounting, cost basis and explicit FX](docs/ledger.md) are available through the separate reconcile_book management command.

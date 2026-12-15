@@ -14,6 +14,7 @@ This file records changes verified from the repository history. The project vers
 
 ### Documentation
 
+- Add a [bilingual training course](docs/training/README.md) in three sequential MP4 files with 29 chapters and a local VLC playlist.
 - Add a [92-second walkthrough](docs/demo/README.md) with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
 - Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.
 - Add a documentation index and guides for architecture, the data model, API contracts, configuration, local development, testing, deployment and dependency updates.

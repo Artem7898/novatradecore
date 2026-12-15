@@ -4,15 +4,20 @@ A service for normalized trade ingestion and deterministic risk assessment using
 
 The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. A message broker, WebSocket alerts and automatic TypeScript generation are not implemented.
 
-## Video demo · Your first trade
+## Videos in English and Russian
 
-[![Watch the NovaTradeCore walkthrough in English or Russian, 1 minute 32 seconds](docs/demo/cover.png)](docs/demo/novatradecore.mp4?raw=true)
+| Quick demo · 01:32 | Hands-on course · 11:10 |
+|---|---|
+| [![Download the 92-second demo in English and Russian (MP4)](docs/demo/cover.png)](docs/demo/novatradecore.mp4?raw=true) | [![Browse all 29 chapters of the English and Russian course](docs/training/cover.png)](docs/training/README.md) |
+| Select the cover to download the demo. [Follow the commands](docs/demo/README.md) to submit a trade, retry it and replay Uniswap V2 swaps offline from **00:55**. | Select the cover for the index of all 29 chapters. The three downloads below make up the complete course, with English and Russian narration, captions and chapter markers. |
 
-[Download the video (MP4, 01:32)](docs/demo/novatradecore.mp4?raw=true) · [Follow along with the commands](docs/demo/README.md)
+| Download | Duration | What you’ll do |
+|---|---:|---|
+| [1. Your first trade](docs/training/01-first-trade.mp4?raw=true) | 03:42 | Start the local stack, check readiness, send a trade and verify its exact value. |
+| [2. Risk and retries](docs/training/02-risk-and-retries.mp4?raw=true) | 03:40 | Compare risk scores, retry a request, handle a conflict and find the saved record in Django admin. |
+| [3. Uniswap V2 and practice](docs/training/03-uniswap-v2.mp4?raw=true) | 03:48 | Replay synthetic swaps, check duplicates and precision, investigate possible reorganizations and run tests. |
 
-Start the local stack, submit a sample trade and replay it to check for duplicates. At **00:55**, the walkthrough switches to a separate offline Uniswap V2 example using synthetic logs.
-
-English narration plays by default. For Russian audio, open the downloaded MP4 in VLC and choose **Audio → Audio Track → Russian**. Select English or Russian captions under **Subtitle → Sub Track**.
+After cloning the repository, open `docs/training/course.m3u` in VLC to play the course in order. English plays by default. Choose **Audio → Audio Track → Russian** for Russian narration and **Subtitle → Sub Track** for captions.
 
 ## Development setup
 

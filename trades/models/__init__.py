@@ -1,3 +1,4 @@
+from .action import AccessRecord as AccessRecord
 from .audit import RiskDecision as RiskDecision
 from .events import EventNotification as EventNotification
 from .events import OutboxEvent as OutboxEvent

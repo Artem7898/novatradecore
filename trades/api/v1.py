@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from pydantic import ValidationError
 
 from trades.api.dependencies import get_ingest_service
-from trades.api.security import authorize_ingest
+from trades.api.security import authorize_exchange, authorize_ingest
 from trades.schemas.requests import TradeSchemaIn
 from trades.schemas.responses import RiskAssessmentOut, TradeSchemaOut
 from trades.services.events import OutboxFull, record_conflict
@@ -36,6 +36,10 @@ async def ingest_trade(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": "Request body too large"}, status=413)
     except (json.JSONDecodeError, UnicodeDecodeError, ValidationError, ValueError, RecursionError):
         return JsonResponse({"error": "Invalid trade payload"}, status=422)
+
+    denied = authorize_exchange(request, data.exchange_id)
+    if denied is not None:
+        return denied
 
     try:
         trade, created = await get_ingest_service().ingest(data)

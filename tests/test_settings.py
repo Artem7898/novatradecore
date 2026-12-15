@@ -127,3 +127,37 @@ def test_pool_is_explicit_and_bounded(production_environment, monkeypatch):
     monkeypatch.setenv("DATABASE_POOL_MAX", "65")
     with pytest.raises(ImproperlyConfigured):
         runpy.run_module("config.settings.production")
+
+
+def test_secrets_from_external_mounts(production_environment, monkeypatch, tmp_path):
+    for name in ("SECRET_KEY", "DATABASE_PASSWORD", "INGEST_API_TOKENS", "REDIS_URL"):
+        target = tmp_path / name
+        target.write_text(production_environment[name] + "\n")
+        monkeypatch.setenv(f"{name}_FILE", str(target))
+        monkeypatch.delenv(name)
+    config = runpy.run_module("config.settings.production")
+    assert config["SECRET_KEY"] == production_environment["SECRET_KEY"]
+    assert config["INGEST_API_TOKENS"] == json.loads(production_environment["INGEST_API_TOKENS"])
+    assert config["REDIS_URL"] == production_environment["REDIS_URL"]
+    assert config["DATABASES"]["default"]["PASSWORD"] == production_environment["DATABASE_PASSWORD"]
+    monkeypatch.setenv("SECRET_KEY", production_environment["SECRET_KEY"])
+    with pytest.raises(ImproperlyConfigured, match="SECRET_KEY_FILE"):
+        runpy.run_module("config.settings.production")
+    monkeypatch.delenv("SECRET_KEY")
+    monkeypatch.setenv("SECRET_KEY_FILE", str(tmp_path / "missing"))
+    with pytest.raises(ImproperlyConfigured, match="SECRET_KEY_FILE"):
+        runpy.run_module("config.settings.production")
+
+
+def test_tls_policy(production_environment, monkeypatch, tmp_path):
+    monkeypatch.setenv("DATABASE_POOL_ENABLED", "true")
+    monkeypatch.setenv("NOVA_REQUIRE_TLS", "true")
+    monkeypatch.setenv("DATABASE_SSLROOTCERT", str(tmp_path / "ca.pem"))
+    (tmp_path / "ca.pem").touch()
+    with pytest.raises(ImproperlyConfigured, match="NOVA_REQUIRE_TLS"):
+        runpy.run_module("config.settings.production")
+    monkeypatch.setenv("REDIS_URL", "rediss://redis.internal:6379/1")
+    config = runpy.run_module("config.settings.production")
+    options = config["DATABASES"]["default"]["OPTIONS"]
+    assert options["sslmode"] == "verify-full" and options["pool"]["max_size"] == 8
+    assert config["CACHES"]["default"]["OPTIONS"]["ssl_check_hostname"] is True

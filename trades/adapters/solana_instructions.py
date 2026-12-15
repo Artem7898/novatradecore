@@ -61,8 +61,9 @@ class _Call:
     transfer: Transfer | None
 
 
-TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+# Public Solana program addresses for the original SPL Token program and Token-2022.
+SPL_LEGACY_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+SPL_2022_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 _ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _Metadata = dict[str, tuple[str, int, str, int]]
 
@@ -98,7 +99,7 @@ def _tokens(meta: dict[str, object], keys: list[str]) -> tuple[_Metadata, dict[s
             key = keys[_uint(row.get("accountIndex"), len(keys))]
             owner = validate_base58(row.get("owner"), 32)
             mint = validate_base58(row.get("mint"), 32)
-            program = validate_base58(row.get("programId", TOKEN), 32)
+            program = validate_base58(row.get("programId", SPL_LEGACY_ID), 32)
             if key in seen or programs.setdefault(key, program) != program:
                 reject()
             seen.add(key)
@@ -121,7 +122,7 @@ def _tokens(meta: dict[str, object], keys: list[str]) -> tuple[_Metadata, dict[s
 def _transfer(
     program: str, accounts: tuple[str, ...], data: bytes, depth: int, tokens: _Metadata, programs: dict[str, str]
 ) -> Transfer | None:
-    if program not in (TOKEN, TOKEN_2022) or not data or data[0] not in (3, 12):
+    if program not in (SPL_LEGACY_ID, SPL_2022_ID) or not data or data[0] not in (3, 12):
         return None
     checked = int(data[0] == 12)
     if len(data) != 9 + checked or len(accounts) < 3 + checked:

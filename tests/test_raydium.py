@@ -9,7 +9,7 @@ import pytest
 
 from trades.adapters.raydium import PROGRAMS, decode
 from trades.adapters.solana import USDC, WSOL
-from trades.adapters.solana_instructions import TOKEN, TOKEN_2022, Instruction, Leg, instructions
+from trades.adapters.solana_instructions import SPL_2022_ID, SPL_LEGACY_ID, Instruction, Leg, instructions
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "solana"
 
@@ -85,7 +85,7 @@ def test_reject_invalid_evidence(variant: str) -> None:
     t, u = ix.transfers
     mint, decimals, owner, delta = ix.balances[t.destination]
     for bad in (
-        replace(ix, program=TOKEN),
+        replace(ix, program=SPL_LEGACY_ID),
         replace(ix, data=bytes(len(ix.data))),
         replace(ix, data=ix.data + b"\x00"),
         replace(ix, accounts=ix.accounts[:9]),
@@ -99,9 +99,9 @@ def test_reject_invalid_evidence(variant: str) -> None:
         replace(ix, transfers=(t, replace(u, authority=t.authority))),
         replace(ix, transfers=(replace(t, destination=u.source), u)),
         replace(ix, transfers=(replace(t, depth=t.depth + 1), u)),
-        replace(ix, transfers=(replace(t, program=TOKEN_2022), u)),
-        replace(ix, child_programs=(TOKEN, TOKEN, TOKEN)),
-        replace(ix, direct_programs=(TOKEN,)),
+        replace(ix, transfers=(replace(t, program=SPL_2022_ID), u)),
+        replace(ix, child_programs=(SPL_LEGACY_ID, SPL_LEGACY_ID, SPL_LEGACY_ID)),
+        replace(ix, direct_programs=(SPL_LEGACY_ID,)),
         replace(ix, balances={}),
         replace(ix, balances={**ix.balances, t.source: (mint, decimals, owner, -delta)}),
         replace(ix, balances={**ix.balances, t.source: (u.mint, decimals, t.authority, -delta)}),

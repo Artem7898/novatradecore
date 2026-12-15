@@ -1,6 +1,6 @@
 """Offline reconciliation of Raydium CPMM and CLMM swaps using classic SPL Token."""
 
-from trades.adapters.solana_instructions import TOKEN, TOKEN_2022, Instruction, Leg, Transfer, reject
+from trades.adapters.solana_instructions import SPL_2022_ID, SPL_LEGACY_ID, Instruction, Leg, Transfer, reject
 
 _CPMM = "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C"
 _CLMM = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK"
@@ -33,13 +33,17 @@ def _check_transfers(ix: Instruction, offset: int, authority: str) -> tuple[Tran
     user_in, user_out, vault_in, vault_out = ix.accounts[offset : offset + 4]
     if ix.depth == 1 and payer not in ix.signers:
         reject()
-    if len(ix.transfers) != 2 or ix.child_programs != (TOKEN, TOKEN) or ix.direct_programs != (TOKEN, TOKEN):
+    if (
+        len(ix.transfers) != 2
+        or ix.child_programs != (SPL_LEGACY_ID, SPL_LEGACY_ID)
+        or ix.direct_programs != (SPL_LEGACY_ID, SPL_LEGACY_ID)
+    ):
         reject()
     incoming, outgoing = ix.transfers
     if incoming.mint == outgoing.mint:
         reject()
     for t in ix.transfers:
-        if t.depth != ix.depth + 1 or t.program != TOKEN or not 0 < t.amount < 2**64:
+        if t.depth != ix.depth + 1 or t.program != SPL_LEGACY_ID or not 0 < t.amount < 2**64:
             reject()
     if (incoming.source, incoming.destination, incoming.authority) != (user_in, vault_in, payer):
         reject()
@@ -66,7 +70,7 @@ def decode(ix: Instruction) -> Leg:
     a, data = ix.accounts, ix.data
     tag = data[:8]
     if ix.program == _CPMM and tag in (_BASE_INPUT, _BASE_OUTPUT):
-        if len(data) != 24 or len(a) != 13 or a[1] != _CPMM_AUTHORITY or a[8:10] != (TOKEN, TOKEN):
+        if len(data) != 24 or len(a) != 13 or a[1] != _CPMM_AUTHORITY or a[8:10] != (SPL_LEGACY_ID, SPL_LEGACY_ID):
             reject()
         if len(set(a)) != 12 or _CPMM in a:  # The two SPL program accounts intentionally alias.
             reject()
@@ -80,7 +84,7 @@ def decode(ix: Instruction) -> Leg:
             len(data) != 41
             or data[40] not in (0, 1)
             or len(a) < 10
-            or a[8] != TOKEN
+            or a[8] != SPL_LEGACY_ID
             or len(set(a)) != len(a)
             or _CLMM in a
         ):
@@ -90,9 +94,9 @@ def decode(ix: Instruction) -> Leg:
         protocol, pool = "raydium_clmm", a[2]
         incoming, outgoing = _check_transfers(ix, 3, pool)
         if tag == _SWAP_V2:
-            if len(a) < 14 or a[9:13] != (TOKEN_2022, _MEMO, incoming.mint, outgoing.mint):
+            if len(a) < 14 or a[9:13] != (SPL_2022_ID, _MEMO, incoming.mint, outgoing.mint):
                 reject()
-        elif TOKEN_2022 in a or _MEMO in a:
+        elif SPL_2022_ID in a or _MEMO in a:
             reject()
         exact_input = bool(data[40])
     else:

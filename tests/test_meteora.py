@@ -9,7 +9,7 @@ import pytest
 
 from trades.adapters.meteora import PROGRAMS, decode
 from trades.adapters.solana import USDC, WSOL
-from trades.adapters.solana_instructions import TOKEN, TOKEN_2022, Instruction, Leg, instructions
+from trades.adapters.solana_instructions import SPL_2022_ID, SPL_LEGACY_ID, Instruction, Leg, instructions
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "solana"
 
@@ -45,7 +45,7 @@ def test_swap2_token_2022_reverse_direction_with_temporary_wsol() -> None:
     ix = _call("meteora_swap2", 3)
     assert (ix.outer, ix.depth) == (2, 3)
     assert ix.accounts[4] not in ix.balances
-    assert ix.accounts[11:13] == (TOKEN_2022, TOKEN)
+    assert ix.accounts[11:13] == (SPL_2022_ID, SPL_LEGACY_ID)
     assert decode(ix) == Leg(
         "meteora_dlmm",
         "8AW7UaDsPZCshkAXVn2uGvLixZHZy9dHgKc43rVHnCPt",
@@ -106,7 +106,7 @@ def test_recorded_amounts_and_direction_match_dlmm_swap_event(fixture: str, swap
 def test_discriminator_program_and_self_cpi() -> None:
     ix = _call()
     with pytest.raises(ValueError, match="^unsupported_program$"):
-        decode(replace(ix, program=TOKEN))
+        decode(replace(ix, program=SPL_LEGACY_ID))
     with pytest.raises(ValueError, match="^unsupported_instruction$"):
         decode(replace(ix, data=bytes(8) + ix.data[8:]))
     with pytest.raises(ValueError, match="^unsupported_instruction$"):

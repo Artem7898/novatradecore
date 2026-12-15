@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 
 from trades.adapters.solana import WSOL
-from trades.adapters.solana_instructions import TOKEN, TOKEN_2022, Instruction, Leg, Transfer, reject
+from trades.adapters.solana_instructions import SPL_2022_ID, SPL_LEGACY_ID, Instruction, Leg, Transfer, reject
 
 _PROGRAM = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
 PROGRAMS: frozenset[str] = frozenset({_PROGRAM})
@@ -97,7 +97,7 @@ def _plan(data: bytes, v2: bool) -> tuple[int, list[_Step]]:
 
 def _check_swaps(ix: Instruction, steps: list[_Step], owner: str, source: str, target: str) -> None:
     """Bind the plan's token indices to named SPL accounts and reconcile intermediate balances."""
-    dex = tuple(p for p in ix.direct_programs if p not in (TOKEN, TOKEN_2022, _PROGRAM))
+    dex = tuple(p for p in ix.direct_programs if p not in (SPL_LEGACY_ID, SPL_2022_ID, _PROGRAM))
     if dex != tuple(step.program for step in steps) or _PROGRAM not in ix.direct_programs:
         reject()
     nodes = {0: source, len(steps): target}
@@ -170,7 +170,7 @@ def decode(ix: Instruction) -> Leg:
         authority, user, src, vault_in, vault_out, dst, mint_in, mint_out = a[0:8] if v2 else a[1:9]
         if ix.data[8] >= len(_AUTHORITIES) or authority != _AUTHORITIES[ix.data[8]]:
             reject()
-        if len({src, dst, vault_in, vault_out}) != 4 or (not v2 and a[10] not in (_PROGRAM, TOKEN_2022)):
+        if len({src, dst, vault_in, vault_out}) != 4 or (not v2 and a[10] not in (_PROGRAM, SPL_2022_ID)):
             reject()
         tokens = a[8:10] if v2 else (a[0], a[0])
     else:
@@ -184,7 +184,7 @@ def decode(ix: Instruction) -> Leg:
             if a[4] != _PROGRAM:
                 reject()
         authority, vault_in, vault_out = user, src, dst
-    if user not in ix.signers or src == dst or any(p not in (TOKEN, TOKEN_2022) for p in tokens):
+    if user not in ix.signers or src == dst or any(p not in (SPL_LEGACY_ID, SPL_2022_ID) for p in tokens):
         reject()
     movements: Counter[str] = Counter()
     for t in ix.transfers:

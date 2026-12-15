@@ -1,6 +1,6 @@
 """Reconcile exact-input Meteora DLMM swap and swap2 legs from resolved instructions."""
 
-from trades.adapters.solana_instructions import TOKEN, TOKEN_2022, Instruction, Leg, Transfer, reject
+from trades.adapters.solana_instructions import SPL_2022_ID, SPL_LEGACY_ID, Instruction, Leg, Transfer, reject
 
 _PROGRAM = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo"
 PROGRAMS: frozenset[str] = frozenset({_PROGRAM})
@@ -23,20 +23,20 @@ def _check_layout(ix: Instruction) -> None:
     # One or more bin arrays follow the fixed accounts. Only the empty vector
     # of extra transfer-hook slices is supported for swap2.
     if discriminator == _SWAP:
-        if len(ix.data) != 24 or len(a) < 16 or a[11:13] != (TOKEN, TOKEN):
+        if len(ix.data) != 24 or len(a) < 16 or a[11:13] != (SPL_LEGACY_ID, SPL_LEGACY_ID):
             reject()
         event_index = 13
     else:
         if ix.data[24:] != bytes(4) or len(a) < 17 or a[13] != _MEMO:
             reject()
-        if not all(program in {TOKEN, TOKEN_2022} for program in a[11:13]):
+        if not all(program in {SPL_LEGACY_ID, SPL_2022_ID} for program in a[11:13]):
             reject()
         event_index = 14
     if a[event_index : event_index + 2] != (_EVENT_AUTHORITY, _PROGRAM) or a[9] != _PROGRAM:
         reject()  # A real host-fee account requires separate fee accounting.
     # Pool, reserves, user token accounts, mints, oracle and authority are distinct.
     identities = (a[0], *a[2:9], a[10])
-    reserved = {_PROGRAM, _EVENT_AUTHORITY, _MEMO, TOKEN, TOKEN_2022}
+    reserved = {_PROGRAM, _EVENT_AUTHORITY, _MEMO, SPL_LEGACY_ID, SPL_2022_ID}
     if len(set(identities)) != len(identities) or reserved.intersection(identities):
         reject()
     if a[1] != _PROGRAM and a[1] in reserved.union(identities):

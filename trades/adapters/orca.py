@@ -3,7 +3,7 @@
 from hashlib import sha256
 
 from trades.adapters.solana import USDC, WSOL
-from trades.adapters.solana_instructions import TOKEN, Instruction, Leg, Transfer, reject
+from trades.adapters.solana_instructions import SPL_LEGACY_ID, Instruction, Leg, Transfer, reject
 
 PROGRAMS: frozenset[str] = frozenset({"whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"})
 POOL = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"
@@ -29,14 +29,14 @@ def _accounts(ix: Instruction) -> tuple[str, str, str]:
     """Validate protocol-specific positions and return authority and user token accounts."""
     a = ix.accounts
     if ix.data[:8] == _SWAP:
-        if len(ix.data) != 42 or len(a) != 11 or a[0] != TOKEN:
+        if len(ix.data) != 42 or len(a) != 11 or a[0] != SPL_LEGACY_ID:
             reject()
         authority, pool = a[1:3]
         offset = 3
     elif ix.data[:8] == _SWAP_V2:
         if len(a) != 15 + _supplemental_count(ix.data[42:]):
             reject()
-        if a[:3] != (TOKEN, TOKEN, _MEMO) or a[5:7] != (WSOL, USDC):
+        if a[:3] != (SPL_LEGACY_ID, SPL_LEGACY_ID, _MEMO) or a[5:7] != (WSOL, USDC):
             reject()
         authority, pool = a[3:5]
         offset = 7
@@ -49,7 +49,7 @@ def _accounts(ix: Instruction) -> tuple[str, str, str]:
     # An inner invocation may use a program-derived signer.
     if ix.inner is None and authority not in ix.signers:
         reject()
-    reserved = {TOKEN, _MEMO, POOL, _VAULT_A, _VAULT_B, _ORACLE, WSOL, USDC, ix.program}
+    reserved = {SPL_LEGACY_ID, _MEMO, POOL, _VAULT_A, _VAULT_B, _ORACLE, WSOL, USDC, ix.program}
     participants = {authority, user_a, user_b}
     if len(participants) != 3 or reserved & participants:
         reject()
@@ -81,7 +81,7 @@ def decode(ix: Instruction) -> Leg:
     authority, user_a, user_b = _accounts(ix)
     if ix.data[40] > 1 or ix.data[41] > 1:
         reject()
-    if ix.child_programs != (TOKEN, TOKEN) or len(ix.transfers) != 2:
+    if ix.child_programs != (SPL_LEGACY_ID, SPL_LEGACY_ID) or len(ix.transfers) != 2:
         reject()
     first, second = ix.transfers
     for transfer in ix.transfers:
@@ -93,9 +93,9 @@ def decode(ix: Instruction) -> Leg:
     payer, deposit, mint_in, decimals_in = incoming
     recipient, withdrawal, mint_out, decimals_out = outgoing
     depth = ix.depth + 1
-    if first != Transfer(payer, deposit, authority, mint_in, decimals_in, first.amount, TOKEN, depth):
+    if first != Transfer(payer, deposit, authority, mint_in, decimals_in, first.amount, SPL_LEGACY_ID, depth):
         reject()
-    if second != Transfer(withdrawal, recipient, POOL, mint_out, decimals_out, second.amount, TOKEN, depth):
+    if second != Transfer(withdrawal, recipient, POOL, mint_out, decimals_out, second.amount, SPL_LEGACY_ID, depth):
         reject()
     if not {_VAULT_A, _VAULT_B} <= ix.persistent_tokens:
         reject()

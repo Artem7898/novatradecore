@@ -8,7 +8,7 @@ import pytest
 
 from trades.adapters.orca import POOL, PROGRAMS, decode
 from trades.adapters.solana import USDC, WSOL
-from trades.adapters.solana_instructions import TOKEN, TOKEN_2022, Instruction, Leg, instructions
+from trades.adapters.solana_instructions import SPL_2022_ID, SPL_LEGACY_ID, Instruction, Leg, instructions
 
 _SAMPLES = Path(__file__).parent / "fixtures" / "solana"
 
@@ -40,7 +40,7 @@ def test_cpi_swap_v2_with_program_authority() -> None:
 @pytest.mark.parametrize("name", ["swap", "swap_v2"])
 def test_program_instruction_and_arguments(name: str) -> None:
     ix = _sample(name)
-    _reject(replace(ix, program=TOKEN), "unsupported_program")
+    _reject(replace(ix, program=SPL_LEGACY_ID), "unsupported_program")
     _reject(replace(ix, data=bytes(8) + ix.data[8:]), "unsupported_instruction")
     _reject(replace(ix, data=ix.data[:-1]))
     _reject(replace(ix, data=ix.data + b"\xff"))
@@ -83,14 +83,14 @@ def test_vault_invariants(name: str) -> None:
 def test_two_direct_coupled_transfers(name: str) -> None:
     ix = _sample(name)
     first, second = ix.transfers
-    _reject(replace(ix, child_programs=(TOKEN, TOKEN_2022)))
+    _reject(replace(ix, child_programs=(SPL_LEGACY_ID, SPL_2022_ID)))
     _reject(replace(ix, transfers=(first,)))
     _reject(replace(ix, transfers=(second, first)))
     _reject(replace(ix, transfers=(replace(first, authority=POOL), second)))
     _reject(replace(ix, transfers=(first, replace(second, authority=first.authority))))
     _reject(replace(ix, transfers=(replace(first, amount=0), second)))
     _reject(replace(ix, transfers=(first, replace(second, depth=ix.depth + 2))))
-    _reject(replace(ix, transfers=(first, replace(second, program=TOKEN_2022))))
+    _reject(replace(ix, transfers=(first, replace(second, program=SPL_2022_ID))))
     _reject(replace(ix, transfers=(first, replace(second, mint=first.mint))))
 
 

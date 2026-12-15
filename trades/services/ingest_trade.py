@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from asgiref.sync import sync_to_async
-from django.db import close_old_connections, transaction
+from django.conf import settings
+from django.db import close_old_connections, connection, transaction
 
 from trades.domain.money import calculate_notional
 from trades.models import RiskDecision, Trade
 from trades.schemas.requests import TradeSchemaIn
+from trades.services.claim import claim
 from trades.services.events import enqueue
 from trades.services.risk_engine import RiskEngineService
 from trades.telemetry import correlation_id, span
@@ -28,18 +30,21 @@ class IngestTradeService:
     @transaction.atomic(savepoint=False)
     def persist(self, data: TradeSchemaIn) -> tuple[Trade, bool]:
         """Claim the unique event before assessment, sharing any outer batch transaction."""
-        trade, created = Trade.objects.get_or_create(
-            exchange_id=data.exchange_id,
-            trade_id=data.trade_id,
-            defaults={
-                "symbol": data.symbol,
-                "side": data.side,
-                "price": data.price,
-                "quantity": data.quantity,
-                "notional": calculate_notional(data.price, data.quantity),
-                "quote_currency": data.quote_currency,
-            },
-        )
+        if settings.NOVA_PG_INSERT and connection.vendor == "postgresql":
+            trade, created = claim(data)
+        else:
+            trade, created = Trade.objects.get_or_create(
+                exchange_id=data.exchange_id,
+                trade_id=data.trade_id,
+                defaults={
+                    "symbol": data.symbol,
+                    "side": data.side,
+                    "price": data.price,
+                    "quantity": data.quantity,
+                    "notional": calculate_notional(data.price, data.quantity),
+                    "quote_currency": data.quote_currency,
+                },
+            )
         if not created and (trade.symbol, trade.side, trade.price, trade.quantity) != (
             data.symbol,
             data.side,

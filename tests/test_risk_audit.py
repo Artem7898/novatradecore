@@ -197,3 +197,23 @@ def test_concurrent_ingestion_assesses_only_the_winner(trade_payload: dict[str, 
             assert sum(attempt.result(timeout=15) for attempt in attempts) == 1
         assert assess.call_count == 1
     assert Trade.objects.count() == RiskDecision.objects.count() == 1
+
+
+@pytest.mark.postgresql
+async def test_pg_shortcut_keeps_v1_replay_risk_and_response(settings, trade_payload, auth_headers):
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL insert path")
+    settings.NOVA_PG_INSERT = True
+    client = AsyncClient()
+    event = trade_payload | {"price": "123.40", "quantity": "2.50"}
+
+    async def request(data):
+        return await client.post(URL, data, content_type="application/json", headers=auth_headers)
+
+    r = await request(event)
+    assert r.status_code == 201
+    assert r.json()["price"] == "123.40" and r.json()["quantity"] == "2.50"
+    assert (await request(event)).status_code == 200
+    assert (await request(event | {"quantity": "3.00"})).status_code == 409
+    assert await RiskDecision.objects.acount() == 1
+    assert await Trade.objects.acount() == 1

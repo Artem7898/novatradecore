@@ -1,0 +1,394 @@
+WEBVTT
+
+00:00:00.240 --> 00:00:03.960
+Let's follow a purchase and
+a sale through NovaTradeCore.
+
+00:00:04.090 --> 00:00:08.739
+You'll record a fill, check a retry,
+and reconcile a swap on Solana.
+
+00:00:09.007 --> 00:00:13.769
+Your exchange executes the orders.
+This platform keeps the records.
+
+00:00:14.532 --> 00:00:19.643
+Open a terminal at the project root.
+You'll need Python and the uv tool.
+
+00:00:19.757 --> 00:00:24.870
+The first command installs the exact
+dependency versions from the lock file.
+
+00:00:25.132 --> 00:00:30.022
+The second runs seven sample requests
+in memory. You don't need a wallet.
+
+00:00:30.782 --> 00:00:34.386
+For your own installation,
+check the readiness endpoint first.
+
+00:00:34.507 --> 00:00:39.388
+A 200 response means the application
+can reach the database and the cache.
+
+00:00:39.673 --> 00:00:45.260
+Supply the client key in the authorization
+header. Keep it out of example files.
+
+00:00:46.032 --> 00:00:50.843
+We bought ten SOL at a
+price of 150.25 each.
+
+00:00:51.382 --> 00:00:54.213
+Enter the trading pair and the buy side.
+
+00:00:54.213 --> 00:00:57.085
+Send price and quantity as decimal strings.
+
+00:00:57.423 --> 00:01:01.655
+The last two fields identify the
+source and the fill on that exchange.
+
+00:01:02.448 --> 00:01:06.956
+Post these six fields.
+Status 201 confirms a new record.
+
+00:01:07.840 --> 00:01:10.771
+Keep the internal identifier
+from the response.
+
+00:01:11.173 --> 00:01:15.501
+Multiply quantity by price. The trade value
+
+00:01:15.501 --> 00:01:19.869
+is 1,502.50 USDC. Profit is still unknown.
+
+00:01:20.615 --> 00:01:24.962
+Now record a sale of four SOL
+at one hundred fifty five each.
+
+00:01:25.090 --> 00:01:28.497
+Change the side to sell and
+use a new fill identifier.
+
+00:01:29.132 --> 00:01:32.027
+The second record has a value
+of six hundred and twenty.
+
+00:01:32.027 --> 00:01:34.963
+The original purchase
+stays in your history.
+
+00:01:35.740 --> 00:01:39.867
+Imagine your connection dropped just
+after you submitted the first purchase.
+
+00:01:40.007 --> 00:01:44.412
+Retry the original payload with the
+same source and fill identifier.
+
+00:01:44.673 --> 00:01:47.228
+Status 200 and the
+original record identifier
+
+00:01:47.228 --> 00:01:49.822
+confirm that there is no duplicate.
+
+00:01:50.573 --> 00:01:54.212
+What happens if you change the
+price but keep the same identifier?
+
+00:01:54.340 --> 00:01:59.799
+A 409 conflict preserves the original
+trade. Check the exchange statement.
+
+00:02:00.090 --> 00:02:05.062
+Zero quantity returns 422.
+Correct the payload before you retry.
+
+00:02:06.490 --> 00:02:10.466
+Record a larger sample purchase
+to see how risk scoring works.
+
+00:02:10.590 --> 00:02:13.696
+Eight thousand units
+at one hundred and fifty
+
+00:02:13.696 --> 00:02:16.841
+each give a trade value
+of one point two million.
+
+00:02:17.132 --> 00:02:19.859
+The value exceeds one million. The record
+
+00:02:19.859 --> 00:02:22.626
+receives sixty points and a high risk flag.
+
+00:02:23.907 --> 00:02:27.360
+Use version two of the API
+to retrieve the history.
+
+00:02:27.465 --> 00:02:30.157
+You need read access
+to the selected exchange.
+
+00:02:30.157 --> 00:02:32.889
+Filter by exchange and trading pair.
+
+00:02:33.257 --> 00:02:35.995
+We see three records.
+Pass the returned cursor
+
+00:02:35.995 --> 00:02:38.774
+to retrieve another page
+if one is available.
+
+00:02:39.532 --> 00:02:44.994
+Open a second terminal and start the
+dashboard with the command on screen.
+
+00:02:45.132 --> 00:02:47.528
+Open the address printed by the command.
+
+00:02:48.465 --> 00:02:51.558
+A fresh database holds
+the same three examples.
+
+00:02:51.558 --> 00:02:54.691
+It disappears when you stop the process.
+
+00:02:55.448 --> 00:03:01.070
+Check the overview. It shows two purchases,
+one sale, and one high risk flag.
+
+00:03:01.173 --> 00:03:05.799
+Select the last hour and hover over
+a bar to inspect its trade count.
+
+00:03:06.340 --> 00:03:09.851
+The right panel groups trade
+values by quote currency.
+
+00:03:10.615 --> 00:03:15.113
+Select the Solana tab and pick one
+of eleven recorded mainnet examples.
+
+00:03:16.632 --> 00:03:21.594
+Each transaction has a slot number,
+block time, and an explorer link.
+
+00:03:21.882 --> 00:03:24.597
+The file badge means
+you are viewing a local
+
+00:03:24.597 --> 00:03:27.353
+replay. Finality has yet to be checked.
+
+00:03:28.115 --> 00:03:33.447
+Select a Jupiter route. The first section
+shows the user's aggregate exchange.
+
+00:03:33.548 --> 00:03:37.315
+Below it, you can inspect
+the recognized pool swaps.
+
+00:03:37.590 --> 00:03:41.914
+Adding the route to its individual
+swaps would count some volume twice.
+
+00:03:42.823 --> 00:03:46.683
+Open the Meteora swap two example
+and expand the raw amounts.
+
+00:03:46.798 --> 00:03:49.357
+Jupiter routed this swap. Compare the
+
+00:03:49.357 --> 00:03:51.956
+token addresses and amounts at both levels.
+
+00:03:52.590 --> 00:03:56.136
+The input uses atomic units.
+Move the decimal point
+
+00:03:56.136 --> 00:03:59.721
+nine places left to get
+the amount in wrapped SOL.
+
+00:04:00.490 --> 00:04:05.334
+Now select Raydium. The constant
+product example shows three swaps.
+
+00:04:05.548 --> 00:04:09.466
+Compare the input and output
+token addresses for each step.
+
+00:04:09.882 --> 00:04:13.556
+The concentrated liquidity
+variants have their own examples.
+
+00:04:14.448 --> 00:04:17.187
+Network checks are off in the local viewer.
+
+00:04:17.187 --> 00:04:19.966
+This is a separate test
+server with Solana access.
+
+00:04:21.215 --> 00:04:25.214
+Select the Raydium example and click
+the network verification button.
+
+00:04:25.465 --> 00:04:28.449
+The service retrieves
+the public transaction,
+
+00:04:28.449 --> 00:04:31.473
+compares the slot, and checks finality.
+
+00:04:32.240 --> 00:04:37.110
+A green badge confirms the matched
+instructions against the provider's data.
+
+00:04:37.215 --> 00:04:41.760
+If the provider is unavailable,
+keep the signature and retry later.
+
+00:04:42.048 --> 00:04:46.163
+To return to the original recording,
+select the file replay button.
+
+00:04:46.907 --> 00:04:49.552
+You can run the same decoder in a terminal.
+
+00:04:49.552 --> 00:04:52.238
+Supply the path to a saved Solana response.
+
+00:04:52.507 --> 00:04:55.461
+The report separates
+routes from pool swaps.
+
+00:04:55.715 --> 00:04:58.558
+For a network check,
+use the public transaction
+
+00:04:58.558 --> 00:05:01.441
+signature. No wallet keys are required.
+
+00:05:02.198 --> 00:05:06.975
+The calculations tab contains a separate
+example with five asset movements.
+
+00:05:07.090 --> 00:05:11.008
+First in, first out consumes
+the oldest lot first.
+
+00:05:11.298 --> 00:05:14.125
+After fees and funding, the realized result
+
+00:05:14.125 --> 00:05:16.992
+is sixty five dollars and four cents.
+
+00:05:17.990 --> 00:05:23.078
+Switch to last in, first out.
+The most recent purchase is consumed first.
+
+00:05:23.215 --> 00:05:27.876
+With the same movements, the result drops
+to seventeen dollars and four cents.
+
+00:05:28.423 --> 00:05:33.662
+Average cost gives a third result.
+The buttons compare saved calculations.
+
+00:05:34.657 --> 00:05:37.449
+For your own book,
+order the events and specify
+
+00:05:37.449 --> 00:05:40.281
+balances before and after each movement.
+
+00:05:40.382 --> 00:05:43.289
+Provide an explicit exchange rate.
+
+00:05:43.289 --> 00:05:46.236
+The example uses ninety
+eight cents per quote token.
+
+00:05:46.507 --> 00:05:49.176
+Start with a dry run. For a mismatch,
+
+00:05:49.176 --> 00:05:51.885
+check the movement and the opening balance.
+
+00:05:53.032 --> 00:05:56.717
+Below the ledger, five events
+illustrate the new risk policy.
+
+00:05:56.965 --> 00:05:59.814
+Compare the baseline with manual review.
+
+00:05:59.814 --> 00:06:02.703
+Each row explains checks
+before and after the fill.
+
+00:06:03.215 --> 00:06:08.419
+Stop mode blocks all five in this report.
+It does not control live trading.
+
+00:06:09.657 --> 00:06:14.190
+With the outbox enabled, the service
+saves an event in the trade transaction.
+
+00:06:14.298 --> 00:06:17.072
+A background worker processes the events.
+
+00:06:17.072 --> 00:06:19.885
+A dry run counts pending notifications.
+
+00:06:20.965 --> 00:06:25.336
+The receiver must recognize repeated
+deliveries by event identifier.
+
+00:06:26.115 --> 00:06:28.878
+In the metrics tab, distinguish recorded
+
+00:06:28.878 --> 00:06:31.681
+load tests from current process counters.
+
+00:06:31.798 --> 00:06:35.477
+At one hundred requests
+per second the lab accepted
+
+00:06:35.477 --> 00:06:39.197
+every trade. At three hundred,
+some requests failed.
+
+00:06:39.465 --> 00:06:44.253
+For a temporary failure, back off and
+retry with the original event key.
+
+00:06:45.032 --> 00:06:48.938
+A separate command handles
+Uniswap version two logs.
+
+00:06:49.048 --> 00:06:54.673
+In five input records, the example finds
+four unique events and one duplicate.
+
+00:06:54.923 --> 00:06:58.632
+This file replay leaves the
+trade database unchanged.
+
+00:06:59.823 --> 00:07:01.802
+Now try the walkthrough yourself.
+
+00:07:02.965 --> 00:07:05.838
+Find the first purchase, check the retry,
+
+00:07:05.838 --> 00:07:08.752
+and compare a Jupiter
+route with its pool swap.
+
+00:07:09.007 --> 00:07:13.424
+The companion guide contains the
+commands and sample responses.

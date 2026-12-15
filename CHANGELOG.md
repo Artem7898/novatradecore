@@ -3,6 +3,13 @@
 This file records changes verified from the repository history. The project version is `2.0.0` in `pyproject.toml`; dated maintenance entries below do not imply a new package version, Git tag or published GitHub Release. Dates refer to merges into `master`, except for the initial repository snapshot.
 
 ## Unreleased
+
+### Walkthrough and upgrades
+
+- Replace the old demo and three lessons with one [27-chapter video guide](docs/guide/README.md) with Russian and English narration, subtitles and a chapter index.
+- Add a [seven-request exercise](docs/trade-walkthrough.md) and a read-only local dashboard. Both use temporary databases.
+- Document [clean installation and migration from 0004 to 0009](docs/migration-check.md) on PostgreSQL 16, including row comparisons and runtime grants.
+
 ### Test environment
 
 - Add an optional PostgreSQL insert path and document the failed 300 RPS gate. Include recorded accounting and risk comparisons, dashboard templates and public Solana examples in the package.
@@ -55,8 +62,8 @@ This file records changes verified from the repository history. The project vers
 
 ### Documentation
 
-- Add a [bilingual training course](docs/training/README.md) in three sequential MP4 files with 29 chapters and a local VLC playlist.
-- Add a [92-second walkthrough](docs/demo/README.md) with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
+- Add a bilingual training course in three sequential MP4 files with 29 chapters and a local VLC playlist.
+- Add a 92-second walkthrough with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
 - Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.
 - Add a documentation index and guides for architecture, the data model, API contracts, configuration, local development, testing, deployment and dependency updates.
 - Expand the operations runbook and document the purpose and review requirements of existing dependency pull requests.

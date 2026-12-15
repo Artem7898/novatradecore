@@ -49,20 +49,23 @@ A service for normalized trade ingestion and deterministic risk assessment using
 
 The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. Optional [Redis Streams delivery](docs/events.md) supports [HTTPS webhooks](docs/webhooks.md). See [API v2 and TypeScript SDK](docs/api-v2.md) for trade history and [access policies](docs/identity.md) for permissions.
 
-## Videos in English and Russian
+## Record a trade and check a Solana swap
 
-| Quick demo · 01:32 | Hands-on course · 11:10 |
-|---|---|
-| [![Download the 92-second demo in English and Russian (MP4)](docs/demo/cover.png)](docs/demo/novatradecore.mp4?raw=true) | [![Browse all 29 chapters of the English and Russian course](docs/training/cover.png)](docs/training/README.md) |
-| Select the cover to download the demo. [Follow the commands](docs/demo/README.md) to submit a trade, retry it and replay Uniswap V2 swaps offline from **00:55**. | Select the cover for the index of all 29 chapters. The three downloads below make up the complete course, with English and Russian narration, captions and chapter markers. |
+[Download the video guide](docs/guide/novatradecore-guide.mp4?raw=true) · **07:14** · [27 chapters and captions](docs/guide/README.md) · [Trade requests and responses](docs/trade-walkthrough.md)
 
-| Download | Duration | What you’ll do |
-|---|---:|---|
-| [1. Your first trade](docs/training/01-first-trade.mp4?raw=true) | 03:42 | Start the local stack, check readiness, send a trade and verify its exact value. |
-| [2. Risk and retries](docs/training/02-risk-and-retries.mp4?raw=true) | 03:40 | Compare risk scores, retry a request, handle a conflict and find the saved record in Django admin. |
-| [3. Uniswap V2 and practice](docs/training/03-uniswap-v2.mp4?raw=true) | 03:48 | Replay synthetic swaps, check duplicates and precision, investigate possible reorganizations and run tests. |
+[![Record a purchase, check a sale and reconcile Solana swaps](docs/guide/cover.png)](docs/guide/novatradecore-guide.mp4?raw=true)
 
-After cloning the repository, open `docs/training/course.m3u` in VLC to play the course in order. English plays by default. Choose **Audio → Audio Track → Russian** for Russian narration and **Subtitle → Sub Track** for captions.
+NovaTradeCore records fills executed on an exchange. It cannot place orders or move funds. Follow a SOL/USDC purchase at **00:45** and a sale at **01:20**. Inspect retries, risk and history, then explore the dashboard at **02:39**, Solana at **03:10** and cost basis at **05:01**. In VLC, choose **Audio → Audio Track → English**. Russian is the default.
+
+Try the same examples from the repository root with [uv](https://docs.astral.sh/uv/) and Python 3.12 or 3.13.
+
+```bash
+uv sync --frozen
+uv run --frozen python -m scripts.trade_walkthrough
+uv run --frozen python -m scripts.dashboard_walkthrough
+```
+
+Open <http://127.0.0.1:8042/dashboard/> and look for two buys, one sell and one high-risk record. Ctrl+C stops the viewer. Each script uses its own temporary database. The RPC demo at **04:14** runs on a separate server. See the [PostgreSQL migration check](docs/migration-check.md) before upgrading your own instance.
 
 ## Development setup
 

@@ -7,4 +7,7 @@ from .ledger import LedgerBook as LedgerBook
 from .ledger import LedgerEntry as LedgerEntry
 from .ledger import Position as Position
 from .ledger import PositionLot as PositionLot
+from .paper import PaperBook as PaperBook
+from .paper import PaperEvent as PaperEvent
+from .paper import PaperOrder as PaperOrder
 from .trade import Trade as Trade

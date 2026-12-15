@@ -4,8 +4,17 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Security
+
+- Raise the minimum and locked Django version to 5.2.20 on the 5.2 LTS branch. Keep hash checks and all dependency groups in the audit.
+
+### Added
+
+- Add a standalone, offline Uniswap V2 USDC/WETH decoder and deterministic replay CLI with synthetic fixtures. Preserve raw amounts, verify exact values and flag conflicts, possible reorganizations and API precision limits.
+
 ### Documentation
 
+- Add a [92-second walkthrough](docs/demo/README.md) with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
 - Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.
 - Add a documentation index and guides for architecture, the data model, API contracts, configuration, local development, testing, deployment and dependency updates.
 - Expand the operations runbook and document the purpose and review requirements of existing dependency pull requests.

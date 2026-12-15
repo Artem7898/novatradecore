@@ -1,0 +1,53 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.925
+Follow a sample trade through the API,
+then check synthetic swaps offline.
+
+00:00:05.000 --> 00:00:11.925
+In the project root, run make init once.
+Then run make up to start the containers.
+
+00:00:12.000 --> 00:00:18.425
+Wait for both checks to return 200.
+Ready checks the database and cache.
+
+00:00:18.500 --> 00:00:26.425
+Use the local-ingestor token from .env.
+Keep its value out of logs and screenshots.
+
+00:00:26.500 --> 00:00:34.925
+Send this JSON body. Keep price and quantity
+in quotes to preserve decimal precision.
+
+00:00:35.000 --> 00:00:41.425
+201 means the record was saved. The trade value
+is 2,500 USDC. Profit is not calculated.
+
+00:00:41.500 --> 00:00:48.925
+Resend the same data for a 200 response.
+Changing the price under the same key gives 409.
+
+00:00:49.000 --> 00:00:55.425
+Create a local admin account, then sign in.
+Search for swap-001 in the read-only trade list.
+
+00:00:55.500 --> 00:01:03.925
+From the project root, run the offline command.
+It reads synthetic logs without contacting Ethereum.
+
+00:01:04.000 --> 00:01:10.925
+Five records contain four unique swaps.
+One duplicate is counted only once.
+
+00:01:11.000 --> 00:01:18.925
+Two swaps exceed the API’s precision.
+The report keeps both exact values without rounding.
+
+00:01:19.000 --> 00:01:26.425
+Try anomalies.json. Exit code 1 flags issues.
+Review the records before using them.
+
+00:01:26.500 --> 00:01:31.925
+Use make down when you finish.
+The local database volume is retained.

@@ -138,6 +138,7 @@ API v1 принимает одно нормализованное событие
 | `422` | `Invalid trade payload` | JSON или схема невалидны |
 | `429` | `Rate limit exceeded` | `Retry-After` до следующего окна |
 | `403` | `Forbidden` | Доступ запрещён политикой |
+| `503` | `Ingest queue full` | Заполнены 64 места ожидания в [профиле ASGI](ingest-capacity.md). Повтор с тем же ключом после `Retry-After` |
 | `503` | `Admission control unavailable` | Недоступна проверка квоты или политики доступа |
 | `503` | `Event queue unavailable` | Невозможно записать событие сделки или конфликта в outbox |
 | `503` | `Trade storage unavailable` | Ошибка БД при сохранении |

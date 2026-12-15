@@ -16,14 +16,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
 
 
-def env_int(name: str, default: int, *, maximum: int = 1_000_000) -> int:
-    """Read bounded positive integers so invalid operational limits fail at startup."""
+def env_int(name: str, default: int, *, maximum: int = 1_000_000, minimum: int = 1) -> int:
+    """Read bounded integers so invalid operational limits fail at startup."""
     try:
         value = int(os.getenv(name, str(default)))
     except ValueError as exc:
-        raise ImproperlyConfigured(f"{name} must be a positive integer") from exc
-    if not 1 <= value <= maximum:
-        raise ImproperlyConfigured(f"{name} must be between 1 and {maximum}")
+        kind = "a positive integer" if minimum else "a nonnegative integer"
+        raise ImproperlyConfigured(f"{name} must be {kind}") from exc
+    if not minimum <= value <= maximum:
+        raise ImproperlyConfigured(f"{name} must be between {minimum} and {maximum}")
     return value
 
 
@@ -157,3 +158,5 @@ NOVA_OUTBOX_CAPACITY = env_int("NOVA_OUTBOX_CAPACITY", 10_000)
 NOVA_OUTBOX_MAX_ATTEMPTS = env_int("NOVA_OUTBOX_MAX_ATTEMPTS", 5, maximum=32)
 NOVA_OUTBOX_ACK_SECONDS = env_int("NOVA_OUTBOX_ACK_SECONDS", 60, maximum=86400)
 NOVA_PG_INSERT = env_bool("NOVA_PG_INSERT", False)
+NOVA_INGEST_WORKERS = env_int("NOVA_INGEST_WORKERS", 0, minimum=0, maximum=16)
+NOVA_REDIS_COUNTER = env_bool("NOVA_REDIS_COUNTER", False)

@@ -34,7 +34,11 @@ Open <http://127.0.0.1:8042/dashboard/>. Expect two buys, one sell and one high-
 | [Книга / Ledger](../ledger.md) | A separate five-event sample yields 65.04 USD under FIFO, 17.04 under LIFO and 49.04 under average cost. The trade API does not post to this book. |
 | [Риск / Risk](../risk-v2.md) | The three scenarios compare backtest results. They do not control live trading. |
 | [Очередь / Events](../events.md) · [Уведомления / Webhooks](../webhooks.md) | Optional workers deliver events. Consumers must handle repeated delivery. |
-| [Метрики / Metrics](../capacity.md) | The recorded test met 100 requests/s. It missed the 300 requests/s target. These are lab results. |
+| [Метрики / Metrics](../ingest-capacity.md) | 300 requests/s for 30 s. HTTP 503 fell from 1,953 to zero. At 310 requests/s the lab completed 309.98 writes/s. |
+
+**06:25 · Глава 25.** Сравните одинаковые серии по 9 000 запросов до и после настройки. Сверьте ответы 201 с количеством сделок и решений о риске. В первом прогоне после настройки последняя запись вышла за границу окна на 1,16 мс. Дополнительная серия на 310/с проверяет запас.
+
+**06:25 · Chapter 25.** Compare two 9,000-request runs. Match the HTTP 201 count to both trade and risk-decision rows. The first optimized run took 1.16 ms beyond the 30-second window. The additional 310/s run tests headroom.
 
 ## Сверка Solana / Solana reconciliation
 

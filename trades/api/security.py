@@ -10,11 +10,13 @@ from typing import cast
 
 import structlog
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import cache, caches
+from django.core.cache.backends.redis import RedisCache
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, JsonResponse
 
 from trades.api.identity import Access, InvalidPolicy, load_policy, resolve
+from trades.services.admission import increment
 
 logger = structlog.get_logger(__name__)
 _ACCESS_ATTR = "_nova_access"
@@ -28,6 +30,8 @@ def _unauthorized() -> JsonResponse:
 
 def _increment_counter(cache_key: str, timeout: int) -> int:
     """Use backend atomic operations; BaseCache.aincr() is a non-atomic get/set."""
+    if settings.NOVA_REDIS_COUNTER and type(caches["default"]) is RedisCache:
+        return increment(cache_key, timeout)
     if cache.add(cache_key, 1, timeout=timeout):
         return 1
     return cache.incr(cache_key)
@@ -64,15 +68,19 @@ def authorize_exchange(request: HttpRequest, exchange_id: str) -> JsonResponse |
 
 
 async def authorize_ingest(request: HttpRequest) -> JsonResponse | None:
-    return await _authorize(request, "trades:write", legacy=True)
+    return await to_thread(authorize_ingest_sync, request)
+
+
+def authorize_ingest_sync(request: HttpRequest) -> JsonResponse | None:
+    return _authorize(request, "trades:write", legacy=True)
 
 
 async def authorize_scoped(request: HttpRequest, scope: str = "trades:read") -> JsonResponse | None:
     """No legacy fallback for external read access."""
-    return await _authorize(request, scope, legacy=False)
+    return await to_thread(_authorize, request, scope, legacy=False)
 
 
-async def _authorize(request: HttpRequest, scope: str, *, legacy: bool) -> JsonResponse | None:
+def _authorize(request: HttpRequest, scope: str, *, legacy: bool) -> JsonResponse | None:
     setattr(request, _ACCESS_ATTR, None)
     raw = os.environ.get("NOVA_ACCESS_POLICY")
     if raw is None and not legacy:
@@ -94,24 +102,24 @@ async def _authorize(request: HttpRequest, scope: str, *, legacy: bool) -> JsonR
             principal = client_name
     limit = cast(int, settings.INGEST_RATE_LIMIT)
     if raw is None:
-        return _unauthorized() if principal is None else await _admit(principal, limit)
+        return _unauthorized() if principal is None else _admit(principal, limit)
     try:
-        access = await to_thread(resolve, load_policy(raw), principal, credential)
+        access = resolve(load_policy(raw), principal, credential)
     except InvalidPolicy:
         return _unavailable()
     if access is None:
         return _unauthorized()
     if scope not in access.scopes:
         return _forbidden()
-    denied = await _admit("scoped:" + access.subject, limit)
+    denied = _admit("scoped:" + access.subject, limit)
     if denied is None:
-        denied = await _admit("tenant:" + access.tenant, access.limit)
+        denied = _admit("tenant:" + access.tenant, access.limit)
     if denied is None:
         setattr(request, _ACCESS_ATTR, access)
     return denied
 
 
-async def _admit(principal: str, limit: int) -> JsonResponse | None:
+def _admit(principal: str, limit: int) -> JsonResponse | None:
     window_seconds = cast(int, settings.INGEST_RATE_WINDOW_SECONDS)
     timestamp = int(time())
     window = timestamp // window_seconds
@@ -119,7 +127,7 @@ async def _admit(principal: str, limit: int) -> JsonResponse | None:
     principal_hash = hashlib.sha256(principal.encode("utf-8")).hexdigest()
     cache_key = f"ingest-rate:{principal_hash}:{window}"
     try:
-        count = await to_thread(_increment_counter, cache_key, window_seconds + 1)
+        count = _increment_counter(cache_key, window_seconds + 1)
     except Exception as exc:
         # Exception messages can include Redis credentials; retain only the failure category.
         logger.error("ingest_rate_limit_unavailable", error_type=type(exc).__name__)

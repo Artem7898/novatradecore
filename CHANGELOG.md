@@ -14,6 +14,7 @@ This file records changes verified from the repository history. The project vers
 
 ### Documentation
 
+- Add a [92-second walkthrough](docs/demo/README.md) with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
 - Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.
 - Add a documentation index and guides for architecture, the data model, API contracts, configuration, local development, testing, deployment and dependency updates.
 - Expand the operations runbook and document the purpose and review requirements of existing dependency pull requests.

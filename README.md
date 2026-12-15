@@ -4,6 +4,16 @@ A service for normalized trade ingestion and deterministic risk assessment using
 
 The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. A message broker, WebSocket alerts and automatic TypeScript generation are not implemented.
 
+## Video demo · Your first trade
+
+[![Watch the NovaTradeCore walkthrough in English or Russian, 1 minute 32 seconds](docs/demo/cover.png)](docs/demo/novatradecore.mp4?raw=true)
+
+[Download the video (MP4, 01:32)](docs/demo/novatradecore.mp4?raw=true) · [Follow along with the commands](docs/demo/README.md)
+
+Start the local stack, submit a sample trade and replay it to check for duplicates. At **00:55**, the walkthrough switches to a separate offline Uniswap V2 example using synthetic logs.
+
+English narration plays by default. For Russian audio, open the downloaded MP4 in VLC and choose **Audio → Audio Track → Russian**. Select English or Russian captions under **Subtitle → Sub Track**.
+
 ## Development setup
 
 Install Docker with Compose v2, `make` and Python 3.12+. Local checks also require [uv](https://docs.astral.sh/uv/); CI uses version 0.12.23.

@@ -23,6 +23,17 @@ docker compose run --rm web python manage.py createsuperuser
 
 `.env` содержит секреты и исключён из Git и Docker build context. `.env.example` описывает переменные, но не является готовой конфигурацией с общими паролями. Не передавайте `.env` в отчёты и журналы.
 
+## Офлайн-сверка Uniswap V2
+
+[Утилита сверки](docs/dex-adapter.md) читает сохранённые события Swap из пула USDC/WETH в Ethereum, сохраняет четыре исходные суммы и отмечает повторы, конфликты и признаки реорганизации. Запускайте из корня проекта с Python 3.12 или 3.13. Утилита не обращается к RPC, не отправляет сделки и не рассчитывает P&L.
+
+```bash
+fixtures=tests/fixtures/uniswap_v2
+python -m trades.reconcile_dex "$fixtures/clean.json" --manifest "$fixtures/manifest.json"
+```
+
+В синтетическом примере пять записей, четыре уникальных события и один повтор. Все четыре события сверены без потерь. Только два из них можно передать через текущий API без округления.
+
 ## API
 
 `POST /api/v1/trades/ingest/`

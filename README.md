@@ -23,6 +23,17 @@ docker compose run --rm web python manage.py createsuperuser
 
 `.env` contains secrets and is excluded from Git and the Docker build context. `.env.example` documents configuration without shared default passwords. Do not include `.env` in logs or reports.
 
+## Offline Uniswap V2 reconciliation
+
+Replay saved Ethereum USDC/WETH Swap logs with Python 3.12 or 3.13 from the repository root. This separate [offline tool](docs/dex-adapter.md) preserves the four raw amounts and flags duplicates, conflicting payloads and possible reorganizations. It does not send trades, connect to an RPC provider or compute P&L.
+
+```bash
+fixtures=tests/fixtures/uniswap_v2
+python -m trades.reconcile_dex "$fixtures/clean.json" --manifest "$fixtures/manifest.json"
+```
+
+The synthetic sample contains five records, four unique events and one replay. All four amounts reconcile exactly. Only two trades fit the current API without rounding.
+
 ## API
 
 `POST /api/v1/trades/ingest/`

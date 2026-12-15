@@ -6,7 +6,14 @@ This file records changes verified from the repository history. The project vers
 
 ### Security
 
+- Add a [security policy](SECURITY.md), a private reporting contact and a [dependency update procedure](docs/dependency-management.md).
 - Raise the minimum and locked Django version to 5.2.20 on the 5.2 LTS branch. Keep hash checks and all dependency groups in the audit.
+- Add regression tests for production HTTPS, proxy trust, browser headers and HSTS settings.
+
+### Maintenance
+
+- Update Psycopg and its binary distribution to 3.3.10, Pydantic to 2.14.4, pydantic-core to 2.50.5 and urllib3 to 2.8.1. Align Ruff and its pre-commit hooks on 0.17.7.
+- Use Python 3.12.15 for both Docker stages. Pin checkout to v7.0.1 without persisting credentials, check the lockfile before installation and run a Django smoke check inside the built image.
 
 ### Added
 

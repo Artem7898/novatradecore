@@ -4,7 +4,7 @@
 
 ## Требования и воспроизводимость
 
-Поддерживаются Python 3.12 и 3.13 (`requires-python = ">=3.12,<3.14"`); `.python-version` выбирает 3.12 по умолчанию. Нужны Git и `uv`; для контейнерного запуска — Docker с Compose v2, для команд `make` — GNU Make. В CI закреплён `uv 0.12.23`; Docker builder использует образ `uv 0.13.12`. Это отдельные версии инструмента, а не версии приложения.
+Поддерживаются Python 3.12 и 3.13 (`requires-python = ">=3.12,<3.14"`); `.python-version` выбирает 3.12 по умолчанию. Нужны Git и `uv`; для контейнерного запуска — Docker с Compose v2, для команд `make` — GNU Make. В CI закреплён `uv 0.12.23`; Docker builder использует образ `uv 0.13.14`. Это отдельные версии инструмента, а не версии приложения.
 
 `pyproject.toml` описывает допустимые зависимости, `uv.lock` — разрешённые версии, источники и хеши. Рабочая установка и CI используют `--frozen`, чтобы установка не обновляла lock-файл. Для изменения зависимостей отдельно выполните `uv lock`, изучите diff и повторите проверки. Не редактируйте хеши вручную и не заменяйте lock-файл списком пакетов из случайного окружения.
 
@@ -127,10 +127,10 @@ Workflow [ci.yml](../.github/workflows/ci.yml) запускается на pull 
 
 | Job | Содержание |
 |---|---|
-| Python 3.12 / PostgreSQL | Frozen install, проверка интерпретатора, Ruff, Pyright, миграции, pytest/coverage, wheel, Bandit |
+| Python 3.12 / PostgreSQL | Проверка lock-файла, frozen install, проверка интерпретатора, Ruff, Pyright, миграции, pytest/coverage, wheel, Bandit |
 | Python 3.13 / PostgreSQL | Тот же набор на втором поддерживаемом Python |
 | Locked dependency audit | Экспорт всех групп и pip-audit |
-| Container build | Сборка Docker image |
+| Container build | Сборка образа и запуск `manage.py check` без сети на тестовых настройках |
 
 Обе Python jobs используют настоящие PostgreSQL и Redis. Coverage XML сохраняется как artifact отдельно для каждого Python, если создан. CI собирает контейнер, но не выполняет автоматический production deploy. Правила обязательных checks и review настраиваются в GitHub отдельно от YAML.
 

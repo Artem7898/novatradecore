@@ -50,7 +50,9 @@ jobs:
       DATABASE_PASSWORD: ci-test-password
       REDIS_URL: redis://127.0.0.1:6379/0
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -58,6 +60,8 @@ jobs:
         with:
           version: "0.12.23"
           enable-cache: true
+      - name: Check lockfile against pyproject.toml
+        run: uv lock --check
       - name: Install locked environment
         run: uv sync --frozen --python "${{ matrix.python }}"
       - name: Verify matrix interpreter
@@ -91,12 +95,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.23"
           python-version: "3.12"
           enable-cache: true
+      - run: uv lock --check
       - run: uv sync --frozen
       - name: Audit every locked runtime, test and load dependency
         run: |
@@ -108,5 +115,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build --tag novatradecore:ci .
+      - name: Check Django inside the runtime image
+        run: >-
+          docker run --rm --network none
+          -e WAIT_FOR_DATABASE=0 -e DJANGO_SETTINGS_MODULE=config.settings.test
+          novatradecore:ci python manage.py check

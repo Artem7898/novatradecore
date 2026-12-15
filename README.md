@@ -47,7 +47,7 @@ describe different levels of the same transaction and must not be added together
 
 A service for normalized trade ingestion and deterministic risk assessment using Django 5.2 LTS, Python 3.12/3.13 and PostgreSQL. English · [Русский](README_RU.md).
 
-The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. A message broker, WebSocket alerts and automatic TypeScript generation are not implemented.
+The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. Optional [Redis Streams delivery](docs/events.md) supports [HTTPS webhooks](docs/webhooks.md). See [API v2 and TypeScript SDK](docs/api-v2.md) for trade history and [access policies](docs/identity.md) for permissions.
 
 ## Videos in English and Russian
 
@@ -118,7 +118,7 @@ Input contract:
 - `side` is `BUY` or `SELL`. Unknown fields are rejected.
 - `(exchange_id, trade_id)` is the idempotency key. A replay must contain the same trade data.
 
-Responses contain `id`, `symbol`, `side`, `price`, `quantity`, `notional`, `quote_currency`, `risk` and `created_at`. Decimal values are JSON strings. `notional = price × quantity` is the trade value in its quote currency, **not P&L**. Position cost basis, profit and fees are not calculated. The risk threshold treats USD/USDT/USDC at nominal 1:1 parity; no FX conversion or stablecoin depeg assessment is performed.
+Responses contain `id`, `symbol`, `side`, `price`, `quantity`, `notional`, `quote_currency`, `risk` and `created_at`. Decimal values are JSON strings. `notional = price × quantity` is the trade value in its quote currency, **not P&L**. The separate [ledger](docs/ledger.md) calculates position cost, realized P&L and fees from explicit accounting inputs. The risk threshold treats USD/USDT/USDC at nominal 1:1 parity; no FX conversion or stablecoin depeg assessment is performed.
 
 Current risk rules add 60 points for notional strictly above 1,000,000 quote units and 40 points for quantity strictly above 10,000. A score of at least 50 is high risk. These simple thresholds need business approval before use in trading decisions.
 
@@ -127,6 +127,7 @@ Current risk rules add 60 points for notional strictly above 1,000,000 quote uni
 | 201 | New trade persisted |
 | 200 | Identical event already exists |
 | 401 | Missing or invalid Bearer token |
+| 403 | Access policy denies the request |
 | 409 | Existing event key has different trade data |
 | 413 | Request body exceeds 64 KiB |
 | 422 | Invalid JSON or input contract violation |

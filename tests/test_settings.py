@@ -69,6 +69,29 @@ def test_production_enables_security_and_shared_rate_limiting(production_environ
     assert "django.middleware.clickjacking.XFrameOptionsMiddleware" in configured["MIDDLEWARE"]
 
 
+def test_production_transport_defaults(production_environment, monkeypatch):
+    for name in ("SECURE_SSL_REDIRECT", "TRUST_PROXY_HEADERS", "SECURE_HSTS_SECONDS", "CSRF_TRUSTED_ORIGINS"):
+        monkeypatch.delenv(name, raising=False)
+    configured = runpy.run_module("config.settings.production")
+    assert configured["MIDDLEWARE"][0] == "django.middleware.security.SecurityMiddleware"
+    assert "django.middleware.csrf.CsrfViewMiddleware" in configured["MIDDLEWARE"]
+    assert configured["SECURE_SSL_REDIRECT"] is True
+    assert configured["SECURE_REDIRECT_EXEMPT"] == [r"^health/live/$", r"^health/ready/$"]
+    assert configured["SECURE_HSTS_SECONDS"] == 3600
+    assert "SECURE_PROXY_SSL_HEADER" not in configured
+    assert configured["CSRF_TRUSTED_ORIGINS"] == []
+    assert configured["SECURE_CONTENT_TYPE_NOSNIFF"] is True
+    assert configured["SECURE_REFERRER_POLICY"] == "same-origin"
+    assert configured["X_FRAME_OPTIONS"] == "DENY"
+
+
+@pytest.mark.parametrize("seconds", ["0", "-1", "31536001", "invalid"])
+def test_production_requires_bounded_hsts_lifetime(production_environment, monkeypatch, seconds):
+    monkeypatch.setenv("SECURE_HSTS_SECONDS", seconds)
+    with pytest.raises(ImproperlyConfigured, match="SECURE_HSTS_SECONDS"):
+        runpy.run_module("config.settings.production")
+
+
 def test_forwarded_scheme_is_trusted_only_with_explicit_opt_in(production_environment, monkeypatch):
     monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
     configured = runpy.run_module("config.settings.production")

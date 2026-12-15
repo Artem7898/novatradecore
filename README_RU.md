@@ -157,3 +157,5 @@ NovaTradeCore распространяется по [лицензии MIT](LICEN
 © 2026 Артем Алимпиев ([ORCID](https://orcid.org/0009-0007-6740-7242)).
 
 [Сверка позиций и P\&L](docs/ledger.md) выполняется отдельной командой reconcile_book с явными курсами FX.
+
+[Панель](docs/dashboard.md) · [Метрики](docs/telemetry.md) · [Решения по риску](docs/risk-audit.md) · [Цели обслуживания](docs/slo.md)

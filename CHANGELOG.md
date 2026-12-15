@@ -4,6 +4,10 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Monitoring and audit
+
+- Add an aggregate dashboard, opt-in Solana rechecks, request correlation, trace spans, Prometheus rules, and a protected risk-decision journal in migration 0006.
+
 ### Accounting
 
 - Add versioned long-only books, FIFO, LIFO, average cost, explicit FX and atomic balance reconciliation in migration 0005. The v1 trade endpoint has no automatic posting.

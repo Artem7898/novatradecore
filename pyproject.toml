@@ -84,3 +84,6 @@ ignore = ["E501"]
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv", "build"]
+
+[tool.setuptools.package-data]
+trades = ["templates/trades/*.html"]

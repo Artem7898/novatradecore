@@ -1,0 +1,65 @@
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+tests:
+  - name: Distinguish a capacity deficit from low service demand
+    interval: 30s
+    input_series:
+      - series: 'novatrade_ingest_successes_total{job="novatrade",profile="service"}'
+        values: '0+30x15'
+      - series: 'novatrade_ingest_successes_total{job="novatrade",profile="capacity"}'
+        values: '0+8910x15'
+      - series: 'novatrade_ingest_requests_total{job="novatrade",profile="capacity"}'
+        values: '0+9000x15'
+      - series: 'up{job="novatrade",profile="capacity"}'
+        values: '1+0x15'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: NovaCapacityShortfall
+        exp_alerts:
+          - exp_labels: {profile: capacity, severity: warning}
+            exp_annotations:
+              summary: "The isolated capacity test is below 300 successful requests/s"
+              description: "Check offered load, client quotas, failures and resource saturation."
+      - eval_time: 7m
+        alertname: NovaIngestErrors
+        exp_alerts:
+          - exp_labels: {profile: capacity, severity: critical}
+            exp_annotations:
+              summary: "At least 1% of ingestion requests failed"
+              description: "Separate 4xx responses, quota limits, conflicts and server failures."
+      - eval_time: 7m
+        alertname: NovaMetricsUnavailable
+        exp_alerts: []
+  - name: Success at 300 RPS and no fabricated gauge observations
+    interval: 30s
+    input_series:
+      - series: 'novatrade_ingest_successes_total{job="novatrade",profile="capacity"}'
+        values: '0+9000x15'
+      - series: 'novatrade_ingest_requests_total{job="novatrade",profile="capacity"}'
+        values: '0+9000x15'
+      - series: 'novatrade_queue_depth{job="novatrade",profile="capacity"}'
+        values: '150+0x15'
+      - series: 'novatrade_queue_depth_observed{job="novatrade",profile="capacity"}'
+        values: '0+0x15'
+      - series: 'novatrade_reconciliation_lag_seconds{job="novatrade",profile="capacity"}'
+        values: '61+0x15'
+      - series: 'novatrade_reconciliation_lag_observed{job="novatrade",profile="capacity"}'
+        values: '1+0x15'
+    alert_rule_test:
+      - {eval_time: 7m, alertname: NovaCapacityShortfall, exp_alerts: []}
+      - {eval_time: 7m, alertname: NovaIngestErrors, exp_alerts: []}
+      - {eval_time: 7m, alertname: NovaQueueBacklog, exp_alerts: []}
+      - eval_time: 7m
+        alertname: NovaReconciliationLag
+        exp_alerts:
+          - exp_labels: {job: novatrade, profile: capacity, severity: warning}
+            exp_annotations:
+              summary: "Observed reconciliation lag exceeds 60 seconds"
+              description: "Check the last processed event and the upstream RPC result."
+      - eval_time: 7m
+        alertname: NovaMetricsUnavailable
+        exp_alerts:
+          - exp_labels: {job: novatrade, severity: critical}
+            exp_annotations:
+              summary: "Prometheus cannot scrape NovaTradeCore"
+              description: "Check target discovery, TLS, the metrics credential and the readiness endpoint."

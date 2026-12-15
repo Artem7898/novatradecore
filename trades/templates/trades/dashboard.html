@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovaTradeCore · Мониторинг</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f9;color:#172338;font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;--muted:#57677d;--edge:#dfe5ec;--ink:#18263c;--indigo:#4d46cd;--mint:#087758;font-variant-numeric:tabular-nums}
+button,select,a{font:inherit;cursor:pointer;color:inherit}button,select{background:white;border:1px solid var(--edge);border-radius:9px;padding:9px 14px;font-weight:550}button:hover,select:hover{border-color:#959ab0;background:#f8f9ff}button:disabled{opacity:.6;cursor:wait}a{text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:3px solid #9089ff;outline-offset:3px}
+header{background:#121e34;color:white}header .wrap,.row,.tabs,.brand,.status,.toolbar,.legend,.mini{display:flex;align-items:center;gap:12px}.wrap{width:min(1250px,93%);margin:auto}header .wrap{height:76px;justify-content:space-between}.brand{font-weight:650;letter-spacing:-.65px;font-size:20px;gap:10px}.brand svg{width:35px}.tabs{gap:24px;height:100%}.tabs a{color:#b6c4d9;font-weight:550;height:100%;display:flex;align-items:center;border-bottom:3px solid transparent;padding-top:3px;white-space:nowrap}.tabs a.active{border-color:#a39bff;color:white}.tabs a:hover{text-decoration:none;color:white}
+.status{font-size:13px;color:#d6ddea;gap:8px}.dot{display:inline-block;background:#98a5b7;width:8px;height:8px;border-radius:50%}.up{background:#53d9a7;box-shadow:0 0 0 4px #53d9a71a}.bad{background:#e2693a}
+main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.title{margin:34px 0 24px}h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-1px;line-height:1.25}h2{font-size:18px;letter-spacing:-.36px;font-weight:650}h3{font-size:15px}p,.muted,small{color:var(--muted)}.subtitle{margin-top:6px}.seg{background:#e9ecf3;border-radius:10px;padding:4px;display:flex;gap:2px}.seg button{background:none;border:0;font-size:13px;color:var(--muted);padding:7px 14px}.seg [aria-pressed=true]{background:white;color:var(--indigo);box-shadow:0 1px 4px #16244115}
+.card,.tiles>div{background:white;border:1px solid var(--edge);border-radius:16px;padding:23px;box-shadow:0 2px 2px #14254202;min-width:0}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.tiles .val{font-size:32px;letter-spacing:-1px;line-height:1.35;font-weight:630;margin:10px 0 4px;overflow-wrap:anywhere}.tiles small,small,.legend{font-size:12px}.tag{color:#4342aa;background:#efefff;font-size:12px;font-weight:550;border-radius:6px;padding:5px 9px}.ok{color:#02664f;background:#e0f7ee}.warn{color:#924011;background:#fff0de}
+.cols{display:grid;grid-template-columns:1.85fr 1fr;gap:18px;margin:18px 0}.mini{margin:8px 0;gap:7px}.legend{color:var(--muted);flex-wrap:wrap}.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}.volume{background:#665ce3}.risk{background:#fa9463}
+#plot{height:210px;position:relative;margin:25px 2px 38px 44px}.scale{position:absolute;left:0;right:0;height:1px;background:#e6e9f0}.scale span{position:absolute;right:calc(100% + 8px);top:-9px;color:var(--muted);font-size:11px}
+#columns{position:absolute;inset:0;display:flex;align-items:end;justify-content:space-around}.column{width:100%;height:100%;position:relative;background:none;padding:0;border:0;border-radius:4px;display:flex;align-items:end;justify-content:center}.column:hover{background:#6f72db0d}.bar{width:61%;max-width:45px;border-radius:5px 5px 0 0;display:flex;align-items:end;overflow:hidden}.bar i{display:block;width:100%}.column em{font-style:normal;font-weight:400;font-size:11px;position:absolute;bottom:-23px;color:var(--muted)}#point{min-height:20px;font-size:13px}
+.split{height:11px;border-radius:9px;display:flex;overflow:hidden;margin:20px 0 10px;background:#eef1f6}.split i{background:#15977c}.split b{background:#9690f3}.middle{margin:24px 0;border-top:1px solid var(--edge);padding-top:21px}.line{padding:12px 0;border-bottom:1px solid #edf0f4;gap:8px}.line:last-child{border-bottom:none}.line strong{overflow-wrap:anywhere}.head{font-weight:500;color:var(--muted);font-size:12px}.sym{display:grid;grid-template-columns:1.25fr 1fr .85fr .75fr;text-align:right}.sym span:first-child,.sym strong:first-child{text-align:left}
+.primary{background:#4d46cd;color:#fff;border-color:#4d46cd}.primary:hover{background:#3730ae}.casegrid{display:grid;grid-template-columns:minmax(235px,1fr) minmax(0,2.4fr);gap:18px}#cases{display:grid;gap:5px;margin-top:12px}#cases button{border-color:transparent;text-align:left;font-weight:500}#cases .selected{background:#eeefff;color:#413cb2;border-color:#d8d9ff}
+#details{margin-top:16px;overflow-wrap:anywhere}#details a,.link{color:#4843bc}.leg{margin-top:12px;padding:17px;border-radius:12px;background:#f6f8fc}.amounts{font-size:19px;letter-spacing:-.45px;font-weight:600;margin:10px 0}.code{font:12px/1.6 ui-monospace,monospace;color:var(--muted);word-break:break-all}.gutter{margin-top:18px}.caption{font-size:13px;line-height:1.6}.error{padding:12px;color:#943712;background:#fff0df;border-radius:8px;margin:12px 0}.hint{font-size:12px;padding:8px 0}footer{padding:19px 0;color:var(--muted);font-size:12px}[hidden]{display:none!important}
+@media(max-width:960px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.status{font-size:12px}.tabs{gap:15px}.card,.tiles>div{padding:18px}.title{margin-top:25px}}
+@media(max-width:730px){header .wrap{height:auto;flex-wrap:wrap;padding-top:17px}.tabs{order:3;width:100%;height:46px;gap:24px}.brand{font-size:18px}.brand svg{width:30px}.card,.tiles>div{padding:15px;border-radius:13px}.tiles{gap:10px}.tiles .val{font-size:25px}.toolbar{flex-wrap:wrap;gap:7px}.casegrid{grid-template-columns:1fr}#cases{display:flex;flex-wrap:wrap}#cases button{font-size:12px;background:#f6f7fa;padding:7px 9px}h1{font-size:26px}h2{font-size:16px}.title{gap:14px}.sym{grid-template-columns:1.5fr .9fr 1fr .75fr;font-size:12px}.status{font-size:11px}.seg button{padding:8px 12px}.tiles .muted{font-size:13px}body{font-size:13px}.column em{font-size:10px}#plot{margin-left:36px;height:178px}}
+</style></head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="#overview"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M4 28V8L18 22V8L32 22" stroke="#ada7ff" stroke-width="5" stroke-linejoin="round"/><path d="M32 8V28L18 14V28L4 14" stroke="#74e2c2" stroke-width="4" stroke-linejoin="round"/></svg>NovaTradeCore</a>
+<nav class="tabs"><a href="#overview">Обзор</a><a href="#solana">Solana</a><a href="#service">Метрики</a></nav>
+<span class="status"><i id="dot" class="dot"></i><span id="health">Проверка…</span></span></div></header>
+<main class="wrap">
+<div class="row title"><div><h1 id="heading">Обзор сделок</h1><p class="subtitle">{% if demo %}Тестовый стенд · {% endif %}<span id="updated">Загрузка…</span></p></div>
+<div class="toolbar"><div class="seg" id="period"><button data-days="1">24 часа</button><button data-days="7" aria-pressed="true">7 дней</button><button data-days="30">30 дней</button></div><button id="refresh">↻ &nbsp;Обновить</button></div></div>
+<div class="error" role="alert" hidden id="problem"></div>
+<section id="overview">
+<div class="tiles">
+<div><div class="muted">Всего сделок</div><div class="val" id="total">—</div><small>Уникальные записи</small></div>
+<div><div class="muted">Покупки</div><div class="val" id="buy">—</div><small id="buyPct"></small></div>
+<div><div class="muted">Продажи</div><div class="val" id="sell">—</div><small id="sellPct"></small></div>
+<div><div class="muted">Высокий риск</div><div class="val" id="risk">—</div><small id="riskPct"></small></div>
+</div>
+<div class="cols">
+<div class="card"><div class="row"><h2>Динамика сделок</h2><div class="legend"><span><i class="volume"></i>Обычные</span><span><i class="risk"></i>Высокий риск</span></div></div><div id="plot"></div><p id="point"></p></div>
+<div class="card"><h2>Направление сделок</h2><div class="split"><i id="buybar"></i><b id="sellbar"></b></div><div class="row caption"><span id="buyShare"></span><span id="sellShare"></span></div><div class="middle"><h2>Оборот по валютам</h2><div id="turnover"></div></div><p class="caption">Сумма стоимости сделок в каждой валюте котировки. Прибыль здесь не рассчитывается.</p></div>
+</div>
+<div class="card"><div class="row"><h2>Активные пары</h2><span class="muted caption">До 8 пар по числу сделок</span></div>
+<div class="line head sym"><span>Пара</span><span>Сделки</span><span>Высокий риск</span><span>Доля</span></div><div id="pairs"></div></div>
+{% if demo %}<p class="gutter caption">В обзоре отображаются тестовые записи и результаты нагрузки. Во вкладке Solana доступны исторические транзакции mainnet.</p>{% endif %}
+</section>
+<section id="solana" hidden>
+<div class="casegrid"><div class="card"><h2>Примеры mainnet</h2><div id="cases"></div></div>
+<div class="card"><div class="row"><h2 id="caseName">Транзакция</h2><span id="badge" class="tag">Из файла</span></div><div id="details"></div>
+<div class="row gutter"><button class="primary" id="verify">Проверить через RPC</button><button id="reset">Показать из файла</button></div><p role="status" id="rpcMsg" class="caption gutter"></p></div></div></section>
+<section id="service" hidden><div class="tiles" id="measure"></div><div class="card gutter"><h2>Как читать показатели</h2><p class="subtitle">Счётчики текущего процесса с момента запуска. При нескольких процессах для общей статистики используйте Prometheus. Нулевое значение может означать отсутствие наблюдений.</p></div></section>
+<footer class="row"><span>NovaTradeCore · UTC</span><a href="/health/ready/" class="link">Готовность сервиса ↗</a></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2});
+const names={overview:"Обзор сделок",solana:"Проверка Solana",service:"Метрики сервиса"};
+let days=7,view='overview',list=[],chosen='',requestId=0,checking=false;
+function node(tag,txt,cls=''){const x=document.createElement(tag);x.textContent=txt;x.className=cls;return x}
+function quantity(raw,scale){let s=String(raw).padStart(scale+1,'0');return (scale?s.slice(0,-scale)+','+s.slice(-scale):s).replace(/(,\d*?)0+$/,'$1').replace(/,$/,'')}
+function money(s){let [a,b]=s.split('.');b=(b||'').replace(/0+$/,'');return a.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(b?','+b:'')}
+function paint(data){
+ const pct=n=>data.total?fmt(n*100/data.total)+' %':'—';
+ for (let [id,n] of Object.entries({total:data.total,buy:data.buys,sell:data.sells,risk:data.high_risk})){
+  $(id).textContent=fmt(n);if(id!=='total')$(id+'Pct').textContent=pct(n)+' от всех сделок'
+ }
+ for(let [key,n,title] of [['buy',data.buys,'Покупки'],['sell',data.sells,'Продажи']]){
+  $(key+'bar').style.width=(n*100/(data.total||1))+'%';$(key+'Share').textContent=title+' '+pct(n)
+ }
+ $('pairs').replaceChildren();$('turnover').replaceChildren();
+ for(let t of data.turnover){const row=node('div','','row line');row.append(node('span',t.currency,'muted'),node('strong',money(t.amount)));$('turnover').append(row)}
+ for(let x of data.symbols){const row=node('div','','line sym');row.append(node('strong',x.symbol),node('span',fmt(x.total)),node('span',fmt(x.high_risk)),node('span',pct(x.total)));$('pairs').append(row)}
+ if(!data.total){$('pairs').textContent='За выбранный период сделок нет';$('turnover').textContent='—'}
+ const plot=$('plot'),columns=node('div','');columns.id='columns';plot.replaceChildren();
+ const top=Math.ceil(Math.max(1,...data.series.map(x=>x.total))/4)*4;
+ for(let j=0;j<=4;j++){const l=node('div','','scale');l.style.bottom=j*25+'%';l.append(node('span',new Intl.NumberFormat('ru-RU',{notation:'compact'}).format(top*j/4)));plot.append(l)}
+ for(let [i,b] of data.series.entries()){
+  let desc=b.label+' UTC  ·  Сделок '+fmt(b.total)+'  ·  Высокий риск '+fmt(b.high_risk);
+  let c=node('button','','column'),bar=node('div','','bar volume'),high=node('i','','risk');
+  c.setAttribute('aria-label',desc);c.onfocus=c.onmouseenter=c.onclick=()=>$('point').textContent=desc;
+  bar.style.height=b.total*100/top+'%';high.style.height=b.high_risk*100/(b.total||1)+'%';bar.append(high);c.append(bar);
+  const tick=Math.ceil(data.series.length/(innerWidth<600?5:9));
+  if((data.series.length-i-1)%tick===0)c.append(node('em',b.label));columns.append(c)
+ }
+ plot.append(columns);$('point').textContent=columns.lastChild.getAttribute('aria-label');
+ $('measure').replaceChildren();
+ for(let [k,title,unit] of [['requests','Запросы HTTP',''],['errors','Ошибки 5xx',''],['p95_ms','Задержка p95',' мс'],['duplicates','Повторы',''],['conflicts','Конфликты',''],['balance_differences','Расхождения балансов',''],['rpc_count','Проверки RPC',''],['rpc_errors','Ошибки RPC',''],['lag_seconds','Задержка сверки',' с'],['queue_depth','Очередь событий','']]){
+  const item=node('div','');let v=data.metrics[k];item.append(node('span',title,'muted'),node('div',typeof v==='number'?fmt(v)+unit:'—','val'));$('measure').append(item)
+ }
+}
+const mintNames={'So11111111111111111111111111111111111111112':'WSOL','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v':'USDC'};
+const token=s=>mintNames[s]||s.slice(0,5)+'…'+s.slice(-4);
+const labels={jupiter_route:'Jupiter · Route',jupiter_route_v2:'Jupiter · Route v2',jupiter_shared_accounts_route:'Jupiter · Shared',jupiter_shared_accounts_route_v2:'Jupiter · Shared v2',raydium_clmm:'Raydium · CLMM',raydium_clmm_v2:'Raydium · CLMM v2',raydium_cpmm:'Raydium · CPMM',meteora_swap2:'Meteora · Swap 2',meteora_dlmm_orca:'Meteora · DLMM',orca_swap:'Orca · Swap',orca_swap_v2:'Orca · Swap v2'};
+function detail(x,live){
+ const box=$('details');box.replaceChildren();$('caseName').textContent=labels[x.name]||x.name;
+ $('badge').textContent=x.chain_verified?'Finalized · RPC':live?'Не подтверждено':'Файл · офлайн';$('badge').className='tag '+(x.chain_verified?'ok':live?'warn':'');
+ if(x.signature){
+ const l=node('a','Solana Explorer ↗');l.href='https://explorer.solana.com/tx/'+encodeURIComponent(x.signature);l.target='_blank';l.rel='noopener noreferrer';
+ box.append(node('p','Слот '+x.slot+'  ·  '+new Date(x.block_time*1000).toISOString().slice(0,19).replace('T',' ')+' UTC','caption'),l);
+ for(let [part,arr] of [['Маршрут',x.routes],['Обмен в пуле',x.swaps]])for(let leg of arr){
+  const d=node('div','','leg'), title=leg.protocol.split('_').map((s,i)=>i?s.toUpperCase():s[0].toUpperCase()+s.slice(1)).join(' ');
+  d.append(node('strong',part+' · '+title),node('div',quantity(leg.amount_in,leg.input_decimals)+' '+token(leg.input_mint)+'  →  '+quantity(leg.amount_out,leg.output_decimals)+' '+token(leg.output_mint),'amounts'));
+  const info=node('details','');info.append(node('summary','Исходные суммы и адреса'),node('p','Вход '+leg.amount_in+' · '+leg.input_mint,'code'),node('p','Выход '+leg.amount_out+' · '+leg.output_mint,'code'),node('p','Программа '+leg.program,'code'),node('p','Идентификатор '+leg.pool,'code'),node('p','Индексы '+leg.outer+' / '+(leg.inner??'прямой вызов'),'code'));d.append(info);box.append(d)
+ }
+ if(x.routes.length && x.swaps.length)box.append(node('p','Обмен в пуле может быть частью маршрута. Эти суммы нельзя складывать.','caption gutter'));
+ if(x.excluded.length)box.append(node('p','Исключённые вызовы — '+x.excluded.map(r=>r.reason).join(', '),'caption gutter'));
+ }
+ $('rpcMsg').textContent=x.chain_verified?'Слот, финальность и поддержанные вызовы сверены через RPC.':live?'Результат RPC — '+x.reason+'. Можно повторить запрос.':'Данные из сохранённого ответа. Для проверки финальности запросите RPC.';
+}
+function select(name){
+ chosen=name;for(let b of $('cases').children)b.classList.toggle('selected',b.dataset.key===name);
+ let item=list.find(x=>x.name===name);if(item)detail(item,false)
+}
+$('reset').onclick=()=>select(chosen);
+$('verify').onclick=async()=>{
+ if(checking||!chosen)return;const name=chosen;checking=true;$('verify').disabled=true;$('rpcMsg').textContent='Проверяю финальность и инструкции…';
+ try{const csrf=document.cookie.split('; ').find(x=>x.startsWith('csrftoken='))?.split('=')[1]||'';
+ const r=await fetch('/dashboard/solana/',{method:'POST',headers:{'X-CSRFToken':csrf,'Content-Type':'application/json'},body:JSON.stringify({name})});
+ if(!r.ok)throw Error(({403:'Проверка RPC отключена или требуется обновить страницу.',429:'Лимит запросов достигнут. Повторите через минуту.'})[r.status]||'Не удалось выполнить запрос.');
+ const o=await r.json();if(chosen===name)detail(o,true)
+ }catch(e){if(chosen===name)$('rpcMsg').textContent=e.message}finally{checking=false;$('verify').disabled=false}
+};
+async function refresh(){
+ const request=++requestId;$('problem').hidden=true;$('refresh').disabled=true;
+ try{const r=await fetch(view==='solana'?'/dashboard/solana/':'/dashboard/data/?days='+days,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+ const data=await r.json();if(request!==requestId)return;
+ if(view==='solana'){
+  list=data.examples;$('cases').replaceChildren();
+  if(!list.length)throw Error('В этой установке нет примеров Solana');
+  for(let x of list){let b=node('button',labels[x.name]||x.name);b.dataset.key=x.name;b.onclick=()=>select(x.name);$('cases').append(b)}
+  select(chosen||list[0].name)
+ }else paint(data);
+ $('updated').textContent='Обновлено '+(data.as_of||new Date().toISOString()).slice(11,19)+' UTC';
+ }catch(e){$('problem').hidden=false;$('problem').textContent='Данные недоступны. '+e.message}
+ finally{$('refresh').disabled=false}
+ const ready=await fetch('/health/ready/',{cache:'no-store'}).then(r=>r.ok).catch(()=>false);
+ $('dot').className='dot '+(ready?'up':'bad');$('health').textContent=ready?'Сервис доступен':'Сбой сервиса'
+}
+function navigate(){view=Object.hasOwn(names,location.hash.slice(1))?location.hash.slice(1):'overview';
+ for(let n of Object.keys(names))$(n).hidden=n!==view;for(let a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+view);
+ $('period').hidden=view!=='overview';$('heading').textContent=names[view];refresh()}
+for(let b of $('period').children)b.onclick=()=>{days=+b.dataset.days;for(let t of $('period').children)t.setAttribute('aria-pressed',t===b);refresh()};
+$('refresh').onclick=refresh;window.onhashchange=navigate;navigate()
+</script></body></html>

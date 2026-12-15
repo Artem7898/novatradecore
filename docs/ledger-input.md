@@ -13,18 +13,20 @@ from decimal import Decimal
 
 from trades.schemas.ledger import Movement
 
-purchase = Movement.model_validate({
-    "event_id": "trade:107",
-    "kind": "BUY",
-    "asset": "SOL",
-    "quantity": "1.250",
-    "before": "0",
-    "after": "1.250",
-    "quote": "USDC",
-    "fx_usd": "0.9998",
-    "gross_quote": "125",
-    "fee_quote": "0.10",
-})
+purchase = Movement.model_validate(
+    {
+        "event_id": "trade:107",
+        "kind": "BUY",
+        "asset": "SOL",
+        "quantity": "1.250",
+        "before": "0",
+        "after": "1.250",
+        "quote": "USDC",
+        "fx_usd": "0.9998",
+        "gross_quote": "125",
+        "fee_quote": "0.10",
+    }
+)
 assert purchase.quantity == Decimal("1.250")
 wire = purchase.model_dump_json()
 assert Movement.model_validate_json(wire) == purchase

@@ -2,12 +2,15 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any, cast
 
 import structlog
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+from trades.telemetry import redact
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
@@ -72,6 +75,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "trades.telemetry.TelemetryMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -127,11 +131,16 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
 structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
+        redact,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.JSONRenderer(),
     ],
     wrapper_class=structlog.make_filtering_bound_logger(20),
     context_class=dict,
-    logger_factory=structlog.PrintLoggerFactory(),
+    logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
+
+NOVA_DEMO_DASHBOARD = env_bool("NOVA_DEMO_DASHBOARD", False)
+NOVA_DEMO_RPC = env_bool("NOVA_DEMO_RPC", False)
+NOVA_METRICS_TOKEN = os.getenv("NOVA_METRICS_TOKEN", "")

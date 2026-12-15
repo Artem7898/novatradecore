@@ -1,0 +1,103 @@
+groups:
+  - name: novatrade
+    interval: 30s
+    rules:
+      # Rate first to handle counter resets separately for each process.
+      - record: nova:ingest_requests:rate5m
+        expr: sum by (profile) (rate(novatrade_ingest_requests_total{job="novatrade"}[5m]))
+      - record: nova:ingest_successes:rate5m
+        expr: sum by (profile) (rate(novatrade_ingest_successes_total{job="novatrade"}[5m]))
+      - record: nova:ingest_error:ratio5m
+        expr: (nova:ingest_requests:rate5m - nova:ingest_successes:rate5m) / (nova:ingest_requests:rate5m > 0)
+      - record: nova:ingest_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (profile, le) (rate(novatrade_ingest_success_duration_seconds_bucket{job="novatrade"}[5m])))
+      - record: nova:ingest_seconds:p99_5m
+        expr: histogram_quantile(0.99, sum by (profile, le) (rate(novatrade_ingest_success_duration_seconds_bucket{job="novatrade"}[5m])))
+
+      - alert: NovaMetricsUnavailable
+        expr: up{job="novatrade"} == 0 or absent(up{job="novatrade"})
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot scrape NovaTradeCore"
+          description: "Check target discovery, TLS, the metrics credential and the readiness endpoint."
+      - alert: NovaHttpServerErrors
+        expr: sum by (profile) (increase(novatrade_http_errors_total{job="novatrade"}[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "HTTP 5xx responses in the last five minutes"
+          description: "Check readiness, PostgreSQL and Redis before retrying failed requests."
+      - alert: NovaIngestErrors
+        expr: nova:ingest_error:ratio5m >= 0.01
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "At least 1% of ingestion requests failed"
+          description: "Separate 4xx responses, quota limits, conflicts and server failures."
+      - alert: NovaIngestP95
+        expr: nova:ingest_seconds:p95_5m >= 0.25
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Successful ingestion p95 reached 250 ms"
+          description: "Inspect connection waits, database locks and worker load."
+      - alert: NovaIngestP99
+        expr: nova:ingest_seconds:p99_5m >= 0.5
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Successful ingestion p99 reached 500 ms"
+          description: "Compare the client latency distribution with the server histogram."
+      - alert: NovaCapacityShortfall
+        expr: nova:ingest_successes:rate5m{profile="capacity"} < 300
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "The isolated capacity test is below 300 successful requests/s"
+          description: "Check offered load, client quotas, failures and resource saturation."
+      - alert: NovaDuplicateBurst
+        expr: |
+          sum by (profile) (rate(novatrade_ingest_duplicates_total{job="novatrade"}[5m]))
+          / nova:ingest_requests:rate5m > 0.05
+          and nova:ingest_requests:rate5m >= (100 / 300)
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 5% duplicate submissions"
+          description: "Review client retries and acknowledgements. Keep the original event keys."
+      - alert: NovaEventConflict
+        expr: sum by (profile) (increase(novatrade_ingest_conflicts_total{job="novatrade"}[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Conflicting payloads for an existing trade key"
+          description: "Quarantine the conflicting event and compare it with the original."
+      - alert: NovaRpcErrors
+        expr: sum by (profile) (increase(novatrade_rpc_errors_total{job="novatrade"}[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "RPC failures in the last five minutes"
+          description: "Check timeouts, rate limits and upstream availability."
+      - alert: NovaReconciliationLag
+        expr: |
+          novatrade_reconciliation_lag_seconds{job="novatrade"} > 60
+          and novatrade_reconciliation_lag_observed{job="novatrade"} == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Observed reconciliation lag exceeds 60 seconds"
+          description: "Check the last processed event and the upstream RPC result."
+      - alert: NovaBalanceDifference
+        expr: sum by (profile) (increase(novatrade_balance_differences_total{job="novatrade"}[5m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Reconciliation found a balance difference"
+          description: "Hold affected postings and inspect opening, closing and source balances."
+      - alert: NovaQueueBacklog
+        expr: |
+          novatrade_queue_depth{job="novatrade"} > 100
+          and novatrade_queue_depth_observed{job="novatrade"} == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Observed worker queue depth exceeds 100"
+          description: "Inspect producer and consumer throughput before adjusting concurrency."

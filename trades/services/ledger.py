@@ -8,6 +8,7 @@ from django.db import transaction
 from trades.domain.lots import Lot, Method, acquire, consume, value
 from trades.models import LedgerBook, LedgerEntry, Position, PositionLot
 from trades.schemas.ledger import Movement
+from trades.telemetry import balance_mismatch
 
 _QUANTUM = Decimal("1e-18")
 _ZERO = Decimal("0")
@@ -83,6 +84,7 @@ def _apply(book: LedgerBook, m: Movement) -> dict[str, Any]:
         other, _ = Position.objects.get_or_create(book=book, asset=m.destination)
         diffs += _differences(m.destination, m.destination_before, m.destination_after, other.quantity, m.quantity)
     if diffs:
+        balance_mismatch()
         raise BalanceMismatch(diffs)
     gross = _money(m.gross_quote * m.fx_usd)
     fees = _money(m.fee_quote * m.fx_usd)

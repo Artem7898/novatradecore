@@ -2,16 +2,33 @@
 
 Работает с Python 3.12/3.13 без Django. Старый [пакетный анализ балансов](solana-adapter.md) сохранён. Он не распознаёт DEX. Новый модуль отдельно сверяет вызовы программ. Он ничего не подписывает и не отправляет на биржу.
 
-## Проверка одного случая
+## Повтор из чистой рабочей копии
+
+В корне репозитория запустите на Python 3.12 или 3.13. Установка зависимостей, подключение к БД, интернет и ключи не нужны.
 
 ```bash
-python -m trades.solana_verify --file tests/fixtures/solana/meteora_swap2.json
+python -B -S -m trades.solana_verify --file tests/fixtures/solana/meteora_swap2.json
+```
+
+Для слота `481200000` ожидаются один маршрут Jupiter v6 в `routes` и один вложенный обмен Meteora DLMM в `swaps`. Оба описывают движение 497750000 минимальных единиц WSOL в обмен на 8816456 минимальных единиц выходного токена. Во время последующих инструкций поступившие токены расходуются. Конечное изменение баланса получателя равно нулю. Офлайн-статус остаётся `chain_verified=false`.
+
+На [11 исторических примерах](solana-demo.md) получаются 5 маршрутов Jupiter и 19 отдельных обменов. Шесть инструкций известных программ попадают в `excluded` в трёх транзакциях. Эти числа описывают фиксированный набор для регрессионной проверки. Они не измеряют долю поддержанных обменов во всей сети.
+
+## Повторная проверка через публичный RPC
+
+```bash
 signature=$(python -c 'import json; print(json.load(open("tests/fixtures/solana/meteora_swap2.json"))["transaction"]["signatures"][0])')
-python -m trades.solana_verify --signature "$signature" --expected-slot 481200000 --record /tmp/ntc-snapshot.json
+snapshot_dir=$(mktemp -d)
+python -m trades.solana_verify --signature "$signature" --expected-slot 481200000 --record "$snapshot_dir/ntc-snapshot.json"
+```
+
+Запуск тестов с установленным `uv`
+
+```bash
 uv run --frozen pytest tests/test_solana*.py tests/test_jupiter.py tests/test_raydium.py tests/test_meteora.py tests/test_orca.py
 ```
 
-Файл должен содержать один объект result от getTransaction с encoding=json, глубиной stackHeight и заполненными метаданными. Лимит 4 МиБ. Параметр --record создаёт новый файл, не перезаписывает существующий. Записи из RPC публичны и могут содержать мемо. Проверяйте их перед распространением. Для повтора передавайте сохранённый слот. Значения SOLANA_RPC_URLS, SOLANA_RPC_TIMEOUT_SECONDS и SOLANA_RPC_ATTEMPTS описаны в [контракте RPC](solana-rpc.md). В API v1 изменений нет.
+Файл должен содержать один объект result от getTransaction с encoding=json, глубиной stackHeight и заполненными метаданными. Лимит 4 МиБ. Параметр --record создаёт новый файл, не перезаписывает существующий. Записи из RPC публичны и могут содержать мемо. Проверяйте их перед распространением. Для повтора передавайте сохранённый слот. Значения SOLANA_RPC_URLS, SOLANA_RPC_TIMEOUT_SECONDS и SOLANA_RPC_ATTEMPTS описаны в [контракте RPC](solana-rpc.md). В торговый API результаты автоматически не отправляются.
 
 ## Границы
 

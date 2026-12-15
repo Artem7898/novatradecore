@@ -6,6 +6,11 @@ endpoint accept GET requests. Responses carry `Cache-Control: no-store`.
 
 ## Access and demo mode
 
+The dashboard aggregates all exchanges. API scopes do not narrow this view.
+Use the [scoped history endpoint](api-v2.md) for tenant-specific access.
+The [Solana examples endpoint](solana-demo.md) supports a separate, opt-in
+POST for RPC verification. The chart endpoint accepts GET only.
+
 The default setting is `NOVA_DEMO_DASHBOARD=false`. In an isolated environment
 with synthetic data, setting it to `true` also grants anonymous readers access
 to the page and aggregate API. A signed-in account still needs the staff flag
@@ -18,17 +23,19 @@ accounts, customer names or credentials.
 
 ## Select a window
 
-Call `/dashboard/data/?days=7` to retrieve JSON. One optional parameter
-is `days`. Missing parameters default to seven days. The database filter
+Call `/dashboard/data/?days=7` to retrieve JSON. Choose either `days` or
+`minutes=60`. Omit both for the default seven days. Combining them or repeating
+a parameter returns 400. The database filter
 uses the recorded trade creation time and includes both the start of the
 first bucket and the instant in `as_of`. Timestamps after that instant are
 excluded.
 
 | Value | UTC buckets in chronological order | Labels |
 |---|---|---|
-| `1` | Previous 23 hours and the current partial hour | `HH:00` |
-| `7` | Previous six dates and today through the current instant | `DD.MM` |
-| `30` | Previous 29 dates and today through the current instant | `DD.MM` |
+| `minutes=60` | Previous 29 two-minute intervals and the current partial interval | `HH:MM` |
+| `days=1` | Previous 23 hours and the current partial hour | `HH:00` |
+| `days=7` | Previous six dates and today through the current instant | `DD.MM` |
+| `days=30` | Previous 29 dates and today through the current instant | `DD.MM` |
 
 Every window includes zero-filled gaps. At 02:37 UTC, the one-day
 series begins at 03:00 UTC on the previous date and ends with the partial
@@ -38,7 +45,7 @@ series begins at 03:00 UTC on the previous date and ends with the partial
 
 | Field | Meaning |
 |---|---|
-| `days`, `as_of` | Selected window and ISO 8601 cutoff in UTC ending in `Z` |
+| `days` or `minutes`, plus `as_of` | Selected window and ISO 8601 cutoff in UTC ending in `Z`. The one-hour view returns `minutes: 60` and omits `days`. |
 | `total`, `buys`, `sells`, `high_risk` | Counts across all symbols. High risk uses the stored flag. |
 | `turnover` | One row per quote currency, ordered by currency. Each row contains `currency` and the sum of stored notionals as a fixed-point `amount` string. |
 | `series` | Each row contains `label`, `total` and `high_risk`. The totals sum to the full window count. |

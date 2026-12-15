@@ -159,3 +159,7 @@ NovaTradeCore распространяется по [лицензии MIT](LICEN
 [Сверка позиций и P\&L](docs/ledger.md) выполняется отдельной командой reconcile_book с явными курсами FX.
 
 [Панель](docs/dashboard.md) · [Метрики](docs/telemetry.md) · [Решения по риску](docs/risk-audit.md) · [Цели обслуживания](docs/slo.md)
+
+## Нагрузка и восстановление
+
+[Результаты нагрузочных испытаний и учений](docs/capacity.md).

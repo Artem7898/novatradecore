@@ -113,3 +113,17 @@ def test_forwarded_scheme_is_trusted_only_with_explicit_opt_in(production_enviro
 def test_token_configuration_rejects_ambiguous_or_malformed_values(value):
     with pytest.raises(ImproperlyConfigured, match="INGEST_API_TOKENS"):
         parse_ingest_tokens(value)
+
+
+def test_pool_is_explicit_and_bounded(production_environment, monkeypatch):
+    monkeypatch.delenv("DATABASE_POOL_ENABLED", raising=False)
+    assert "pool" not in runpy.run_module("config.settings.production")["DATABASES"]["default"]["OPTIONS"]
+    monkeypatch.setenv("DATABASE_POOL_ENABLED", "true")
+    monkeypatch.setenv("DATABASE_POOL_MAX", "4")
+    monkeypatch.setenv("DATABASE_POOL_TIMEOUT", "2")
+    monkeypatch.setenv("DATABASE_POOL_WAITING", "8")
+    options = runpy.run_module("config.settings.production")["DATABASES"]["default"]["OPTIONS"]
+    assert options["pool"] == {"min_size": 1, "max_size": 4, "timeout": 2, "max_waiting": 8}
+    monkeypatch.setenv("DATABASE_POOL_MAX", "65")
+    with pytest.raises(ImproperlyConfigured):
+        runpy.run_module("config.settings.production")

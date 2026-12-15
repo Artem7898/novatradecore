@@ -63,3 +63,15 @@ CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORI
 # Enable only when the deployment restricts access to an ingress that overwrites this header.
 if base.env_bool("TRUST_PROXY_HEADERS", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Per-worker, opt-in. Leave connection budget for release commands and monitoring.
+if base.env_bool("DATABASE_POOL_ENABLED", False):
+    DATABASES["default"]["OPTIONS"] = {
+        "connect_timeout": 10,
+        "pool": {
+            "min_size": 1,
+            "max_size": base.env_int("DATABASE_POOL_MAX", 8, maximum=64),
+            "timeout": base.env_int("DATABASE_POOL_TIMEOUT", 2, maximum=30),
+            "max_waiting": base.env_int("DATABASE_POOL_WAITING", 32, maximum=1024),
+        },
+    }

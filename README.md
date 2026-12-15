@@ -194,3 +194,7 @@ Copyright © 2026 Artem Alimpiev ([ORCID](https://orcid.org/0009-0007-6740-7242)
 [Position accounting, cost basis and explicit FX](docs/ledger.md) are available through the separate reconcile_book management command.
 
 [Dashboard](docs/dashboard.md) · [Telemetry](docs/telemetry.md) · [Audit](docs/risk-audit.md) · [Service objectives](docs/slo.md)
+
+## Capacity and recovery
+
+See [measured capacity and drill results](docs/capacity.md) before sizing production.

@@ -1,0 +1,310 @@
+"""Run real decoders and JSON-RPC clients against scripted HTTPS responses only."""
+
+import json
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+from urllib.request import Request
+
+import pytest
+
+from trades.adapters.solana_rpc import MAINNET_GENESIS_HASH
+from trades.controls.finality import observe_evm, observe_solana, replay_evm, replay_solana
+
+FIXTURES = Path(__file__).parent / "fixtures"
+TX = json.loads((FIXTURES / "solana/meteora_swap2.json").read_text())
+SIGNATURE = TX["transaction"]["signatures"][0]
+SLOT = TX["slot"]
+SOL_STATUS: dict[str, Any] = {
+    "context": {"slot": SLOT + 5},
+    "value": [{"slot": SLOT, "confirmationStatus": "finalized", "confirmations": None, "err": None}],
+}
+SOL: list[object] = [MAINNET_GENESIS_HASH, SOL_STATUS, TX, SOL_STATUS]
+LOG = json.loads((FIXTURES / "uniswap_v2/clean.json").read_text())[0]
+HASH = LOG["transactionHash"]
+HEIGHT = int(LOG["blockNumber"], 16)
+GENESIS = {"number": "0x0", "hash": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3"}
+OTHER = "0x" + "5" * 64
+
+
+class Response(BytesIO):
+    status = 200
+
+
+class Script:
+    def __init__(self) -> None:
+        self.replies: list[object] = []
+        self.methods: list[str] = []
+        self.params: list[list[object]] = []
+
+    @contextmanager
+    def reply(self, request: Request, *, timeout: float) -> Generator[Response]:
+        assert request.get_method() == "POST" and timeout == 5
+        assert isinstance(request.data, bytes)
+        call = json.loads(request.data)
+        self.methods.append(call["method"])
+        self.params.append(call["params"])
+        result = self.replies.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        data = (
+            result
+            if isinstance(result, bytes)
+            else json.dumps({"jsonrpc": "2.0", "id": call["id"], "result": result}).encode()
+        )
+        yield Response(data)
+
+
+@pytest.fixture(autouse=True)
+def rpc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Script]:
+    script = Script()
+    monkeypatch.setenv("SOLANA_RPC_URLS", "https://solana.invalid")
+    monkeypatch.setenv("SOLANA_RPC_TIMEOUT_SECONDS", "5")
+    monkeypatch.setenv("SOLANA_RPC_ATTEMPTS", "1")
+    monkeypatch.setenv("EVM_RPC_URL", "https://eth.invalid")
+    with patch("urllib.request.OpenerDirector.open", side_effect=script.reply):
+        yield script
+
+
+def evm_replies(depth: int = 12, /, **changes: Any) -> list[Any]:
+    log = {k: v for k, v in {**LOG, **changes}.items() if k != "chainId"}
+    receipt = {
+        "status": "0x1",
+        "transactionHash": HASH,
+        "blockHash": log["blockHash"],
+        "blockNumber": log["blockNumber"],
+        "transactionIndex": "0x1",
+        "logs": [log],
+    }
+    block = {"number": log["blockNumber"], "hash": log["blockHash"], "transactions": [OTHER, HASH]}
+    return ["0x1", GENESIS, receipt, block, hex(HEIGHT + depth - 1), block, receipt]
+
+
+def test_no_offline_provenance_or_route_pool_double_count(rpc: Script) -> None:
+    route = replay_solana(TX, scope="route", outer=2, inner=2)
+    pool = replay_solana(TX, scope="pool", outer=2, inner=3)
+    evm = replay_evm(LOG)
+    assert route.fingerprint != pool.fingerprint
+    for result in (route, pool, evm):
+        assert not result.chain_verified and result.reason == "offline" and result.commitment is None
+    with pytest.raises(ValueError, match="event_not_found"):
+        replay_solana(TX, scope="route", outer=2, inner=3)
+    with pytest.raises(ValueError, match="not_verified"):
+        replay_solana({}, scope="pool", outer=2)
+    with pytest.raises(ValueError, match="different_event"):
+        observe_solana(SIGNATURE, scope="pool", outer=2, inner=3, previous=route)
+    with pytest.raises(ValueError, match="different_event"):
+        observe_evm(HASH, log_index=8, previous=evm)
+    assert not rpc.methods
+
+
+def test_solana_real_verify_replay_and_rollback(rpc: Script) -> None:
+    rpc.replies = SOL + SOL + SOL + [MAINNET_GENESIS_HASH, {"value": [{"slot": SLOT + 1}]}]
+    history = replay_solana(TX, scope="pool", outer=2, inner=3)
+    live = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3, previous=history)
+    assert live.chain_verified and live.height == SLOT and live.commitment == "finalized"
+    route = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    assert route.chain_verified and route.fingerprint != live.fingerprint
+    mismatch = observe_solana(SIGNATURE, scope="route", outer=2, inner=3)
+    assert not mismatch.chain_verified and mismatch.reason == "event_not_found"
+    changed = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3, previous=live)
+    assert changed.revoked and changed.rollback and not changed.chain_verified and changed.reason == "reorg_detected"
+
+
+@pytest.mark.parametrize("commitment", ["processed", "confirmed"])
+def test_solana_finality_regression(rpc: Script, commitment: str) -> None:
+    rpc.replies = SOL + [
+        MAINNET_GENESIS_HASH,
+        {**SOL_STATUS, "value": [{**SOL_STATUS["value"][0], "confirmationStatus": commitment}]},
+    ]
+    previous = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    current = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=previous)
+    assert current.commitment == commitment and current.revoked and current.rollback
+    assert not current.chain_verified and current.reason == "insufficient_finality"
+
+
+@pytest.mark.parametrize("slot,reason", [(SLOT, "disappeared"), (SLOT - 1, "rpc_unavailable")])
+def test_solana_disappeared_vs_lag(rpc: Script, slot: int, reason: str) -> None:
+    missing = {"context": {"slot": slot}, "value": [None]}
+    rpc.replies = SOL + [MAINNET_GENESIS_HASH, missing] * 2
+    previous = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    current = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=previous)
+    assert current.revoked and not current.chain_verified and current.reason == reason
+    assert current.rollback == (slot == SLOT)
+
+
+def test_evm_read_only_depth_boundary_and_decrease(rpc: Script) -> None:
+    rpc.replies = evm_replies(11) + evm_replies() + evm_replies(1)
+    pending = observe_evm(HASH, log_index=4, previous=replay_evm(LOG))
+    assert not pending.chain_verified and pending.reason == "insufficient_finality" and pending.confirmations == 11
+    assert rpc.methods == [
+        "eth_chainId",
+        "eth_getBlockByNumber",
+        "eth_getTransactionReceipt",
+        "eth_getBlockByNumber",
+        "eth_blockNumber",
+        "eth_getBlockByNumber",
+        "eth_getTransactionReceipt",
+    ]
+    confirmed = observe_evm(HASH, log_index=4, previous=pending)
+    assert confirmed.chain_verified and confirmed.confirmations == 12 and confirmed.block_hash == LOG["blockHash"]
+    regressed = observe_evm(HASH, log_index=4, previous=confirmed)
+    assert regressed.rollback and regressed.revoked and regressed.confirmations == 1
+    with pytest.raises(ValueError, match="weaker_policy"):
+        observe_evm(HASH, log_index=4, min_confirmations=1, previous=regressed)
+
+
+@pytest.mark.parametrize("change", [{"blockHash": OTHER}, {"data": LOG["data"][:-1] + "1"}])
+def test_evm_reinclusion_or_changed_amount_never_replaces_pin(rpc: Script, change: dict[str, str]) -> None:
+    rpc.replies = evm_replies() + evm_replies(**change) * 2
+    initial = observe_evm(HASH, log_index=4)
+    latest = initial
+    for _ in range(2):
+        latest = observe_evm(HASH, log_index=4, previous=latest)
+        assert latest.reason == "reorg_detected" and latest.revoked and latest.rollback and not latest.chain_verified
+        assert latest.fingerprint == initial.fingerprint and latest.block_hash == initial.block_hash
+
+
+R = evm_replies()[2]
+B = evm_replies()[3]
+
+
+@pytest.mark.parametrize(
+    "step,result,reason",
+    [
+        (0, "0x5", "unsupported_chain"),
+        (1, {**GENESIS, "hash": OTHER}, "unsupported_chain"),
+        (2, None, "disappeared"),
+        (2, {**R, "transactionHash": OTHER}, "not_verified"),
+        (2, {**R, "status": "0x0"}, "unsuccessful_transaction"),
+        (2, {**R, "logs": []}, "disappeared"),
+        (2, {**R, "logs": [LOG, LOG]}, "ambiguous_event"),
+        (2, {**R, "logs": [{**LOG, "removed": True}]}, "reorg_detected"),
+        (2, {**R, "logs": [{**LOG, "transactionHash": OTHER}]}, "reorg_detected"),
+        (2, {**R, "logs": [{**LOG, "address": "0x" + "a" * 40}]}, "unsupported_pool"),
+        (3, None, "disappeared"),
+        (3, {**B, "transactions": [HASH, OTHER]}, "reorg_detected"),
+        (4, "0x00", "invalid_quantity"),
+        (4, hex(HEIGHT - 1), "reorg_detected"),
+        (5, {**B, "hash": OTHER}, "reorg_detected"),
+        (6, None, "disappeared"),
+        (6, evm_replies(blockHash=OTHER)[2], "reorg_detected"),
+        (0, b'{"jsonrpc":"2.0","id":1,"id":1,"result":"0x1"}', "rpc_unavailable"),
+        (0, b'{"jsonrpc":"2.0","id":false,"result":"0x1"}', "rpc_unavailable"),
+        (1, TimeoutError("provider-private"), "rpc_unavailable"),
+        (0, b"x" * (4 * 1024 * 1024 + 1), "rpc_unavailable"),
+    ],
+)
+def test_evm_rollback_and_unavailable(rpc: Script, step: int, result: object, reason: str) -> None:
+    second = evm_replies()
+    second[step] = result
+    rpc.replies = evm_replies() + second
+    initial = observe_evm(HASH, log_index=4)
+    latest = observe_evm(HASH, log_index=4, previous=initial)
+    assert latest.revoked and not latest.chain_verified and latest.reason == reason
+    if reason == "rpc_unavailable":
+        assert not latest.rollback and "provider-private" not in repr(latest)
+
+
+def test_fail_closed_input_and_endpoint(rpc: Script, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EVM_RPC_URL", "http://secret.invalid")
+    assert observe_evm(HASH, log_index=4).reason == "rpc_unavailable"
+    with pytest.raises(ValueError, match="invalid_index"):
+        observe_evm(HASH, log_index=True)
+    with pytest.raises(ValueError, match="invalid_depth"):
+        observe_evm(HASH, log_index=4, min_confirmations=0)
+    with pytest.raises(ValueError, match="invalid_hash"):
+        observe_evm("0x01", log_index=4)
+    assert not rpc.methods
+
+
+@pytest.mark.parametrize("fallback", [TimeoutError(), "another-network"])
+def test_solana_unavailable_does_not_prove_rollback(rpc: Script, fallback: object) -> None:
+    rpc.replies = SOL + [TimeoutError(), fallback]
+    previous = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3)
+    unknown = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3, previous=previous)
+    assert unknown.reason == "rpc_unavailable" and unknown.revoked and not unknown.rollback
+
+
+def test_evm_first_absence_and_race_are_distinct(rpc: Script) -> None:
+    rpc.replies.extend(["0x1", GENESIS, None] + evm_replies()[:6] + [None])
+    assert observe_evm(HASH, log_index=4).reason == "not_found"
+    assert observe_evm(HASH, log_index=4).reason == "disappeared"
+
+
+def test_evm_provider_recovery_revalidates_original_log(rpc: Script) -> None:
+    rpc.replies = evm_replies() + [TimeoutError()] + evm_replies()
+    previous = observe_evm(HASH, log_index=4)
+    unknown = observe_evm(HASH, log_index=4, previous=previous)
+    assert unknown.fingerprint == previous.fingerprint
+    assert not unknown.chain_verified and unknown.revoked and not unknown.rollback
+    assert observe_evm(HASH, log_index=4, previous=unknown) == previous
+
+
+def tagged_replies(tag: object, depth: int = 12) -> list[Any]:
+    replies = evm_replies(depth)
+    replies.insert(5, tag)
+    return replies
+
+
+def test_finalized_policy_is_pinned_across_rechecks_and_outages(rpc: Script) -> None:
+    rpc.replies = (
+        tagged_replies(B) + tagged_replies(None)[:6] + tagged_replies({"number": hex(HEIGHT - 1), "hash": OTHER})
+    )
+    initial = observe_evm(HASH, log_index=4, require_finalized=True)
+    assert initial.chain_verified and initial.commitment == "finalized" and initial.finalized_height == HEIGHT
+    assert rpc.params[5] == ["finalized", False] and rpc.methods[5] == "eth_getBlockByNumber"
+    with pytest.raises(ValueError, match="weaker_policy"):
+        observe_evm(HASH, log_index=4, previous=initial)
+    outage = observe_evm(HASH, log_index=4, require_finalized=True, previous=initial)
+    assert not outage.chain_verified and outage.require_finalized and outage.revoked
+    assert outage.reason == "rpc_unavailable" and not outage.rollback
+    with pytest.raises(ValueError, match="weaker_policy"):
+        observe_evm(HASH, log_index=4, require_finalized=False, previous=outage)
+    rollback = observe_evm(HASH, log_index=4, require_finalized=True, previous=outage)
+    assert not rollback.chain_verified and rollback.revoked and rollback.rollback
+    assert rollback.reason == "insufficient_finality" and rollback.finalized_height == HEIGHT - 1
+
+
+@pytest.mark.parametrize(
+    "tag,depth,reason",
+    [
+        ({"number": hex(HEIGHT + 1), "hash": OTHER}, 12, "verified"),
+        ({"number": hex(HEIGHT), "hash": OTHER}, 12, "reorg_detected"),
+        ({"number": hex(HEIGHT + 12), "hash": OTHER}, 12, "reorg_detected"),
+        (B, 11, "insufficient_finality"),
+        ({"number": "0x00", "hash": OTHER}, 12, "invalid_quantity"),
+        ({"number": hex(HEIGHT)}, 12, "invalid_hash"),
+    ],
+)
+def test_finalized_requires_consistent_rpc_tag_and_depth(rpc: Script, tag: object, depth: int, reason: str) -> None:
+    rpc.replies = tagged_replies(tag, depth)
+    obs = observe_evm(HASH, log_index=4, require_finalized=True)
+    assert obs.reason == reason and obs.chain_verified == (reason == "verified")
+    assert obs.require_finalized
+
+
+def test_pruned_node_replays_and_requires_fixed_canonical_checkpoint(rpc: Script) -> None:
+    special, swap = json.loads((FIXTURES / "eth-mainnet-controls.json").read_text())
+    with pytest.raises(ValueError, match="unsupported_swap_shape"):
+        replay_evm(special)
+    local = replay_evm(swap)
+    assert local.height == 26638150 and not local.chain_verified
+    anchor = {"number": hex(26638000), "hash": "0x001d0801037415fdeab4be4b5a43011503c8f1f7a38cd2fdaeffb1f74ca371b2"}
+    block = {"number": swap["blockNumber"], "hash": swap["blockHash"], "transactions": [HASH, OTHER, local.transaction]}
+    receipt = {k: swap[k] for k in ["transactionHash", "transactionIndex", "blockHash", "blockNumber"]}
+    receipt.update(status="0x1", logs=[{k: v for k, v in swap.items() if k != "chainId"}])
+    rpc.replies = ["0x1", anchor, receipt, block, hex(26638250), block, block, receipt]
+    verified = observe_evm(local.transaction, log_index=12, use_checkpoint=True, require_finalized=True, previous=local)
+    assert verified.chain_verified and verified.confirmations == 101 and verified.anchor_height == 26638000
+    assert rpc.params[1] == [hex(26638000), False]
+    with pytest.raises(ValueError, match="changed_chain_anchor"):
+        observe_evm(local.transaction, log_index=12, require_finalized=True, previous=verified)
+    rpc.replies = ["0x1", {**anchor, "hash": OTHER}]
+    bad = observe_evm(local.transaction, log_index=12, use_checkpoint=True, require_finalized=True, previous=verified)
+    assert bad.revoked and not bad.chain_verified and bad.reason == "unsupported_chain"
+    with pytest.raises(ValueError, match="invalid_quantity"):
+        replay_evm({**swap, "blockTimestamp": "yesterday"})

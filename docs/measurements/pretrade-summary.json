@@ -1,0 +1,54 @@
+{
+  "excludes": [
+    "HTTP",
+    "database",
+    "network",
+    "order_execution"
+  ],
+  "latency": "nearest rank, planned arrival to completion, all attempts",
+  "runs": [
+    {
+      "drain_ms": 0.0,
+      "error_counts": {},
+      "errors": 0,
+      "latency_ms": {
+        "p50": 0.285289,
+        "p95": 1.696701,
+        "p99": 5.613344
+      },
+      "scheduled": 1000,
+      "seconds": 10,
+      "successes": 1000,
+      "target_per_second": 100
+    },
+    {
+      "drain_ms": 0.0,
+      "error_counts": {},
+      "errors": 0,
+      "latency_ms": {
+        "p50": 0.220646,
+        "p95": 0.643423,
+        "p99": 3.816348
+      },
+      "scheduled": 3000,
+      "seconds": 10,
+      "successes": 3000,
+      "target_per_second": 300
+    }
+  ],
+  "runtime": {
+    "implementation": "CPython",
+    "machine": "x86_64",
+    "python": "3.12.14",
+    "system": "Linux"
+  },
+  "scheduler": "open_loop_single_worker",
+  "scope": "in_process_valid_price_and_pretrade",
+  "snapshot": {
+    "active_orders": 32,
+    "currency": "USD",
+    "holdings": 16,
+    "limit_levels": 5,
+    "recent_orders": 64
+  }
+}

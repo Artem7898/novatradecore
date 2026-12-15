@@ -10,7 +10,8 @@ NovaTradeCore принимает нормализованные события �
 |---|---|
 | [Видеогайд RU/EN](guide/README.md) | 27 глав о сделках, панели, Solana, себестоимости и риске |
 | [Покупка и продажа](trade-walkthrough.md) | Семь учебных запросов, история, повторы и коды ошибок. Примеры HTTPS для своего стенда |
-| [Проверка миграций](migration-check.md) | Чистая установка PostgreSQL, обновление 0004 → 0009 и проверка сохранности сделок |
+| [Учебные ордера и контроль рисков](paper-controls.md) | 14 компонентов, запуск, сценарии с отказами и сверка журнала |
+| [Проверка миграций](paper-migration.md) | Установка PostgreSQL и переход на 0010. [Исторический тест 0004 → 0009](migration-check.md) |
 | [Сверка Solana](solana-verification.md) и [демонстрация](solana-demo.md) | Проверка транзакций и воспроизводимые примеры |
 | [История сделок и SDK](api-v2.md) и [контроль доступа](identity.md) | OpenAPI, TypeScript и права клиента |
 | [Учёт позиций](ledger.md) и [качество данных](quality.md) | Себестоимость, комиссии и сверка |
@@ -45,6 +46,7 @@ NovaTradeCore принимает нормализованные события �
 | `config/` | ASGI/WSGI, корневые маршруты, health views и settings для dev/test/prod |
 | `trades/api/` | HTTP-адаптер, проверка Bearer-токенов и admission control |
 | `trades/schemas/` | Строгие входные и выходные Pydantic-контракты |
+| `trades/controls/` | Учебный OMS, сверка площадки и блокчейна, рыночные данные, контроль рисков и исполнения |
 | `trades/domain/` | Точное умножение Decimal без округления по умолчанию |
 | `trades/services/` | Оценка риска, транзакционный ingestion и ограниченный внутренний batch |
 | `trades/models/`, `trades/migrations/` | Django ORM, ограничения БД и история схемы |

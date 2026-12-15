@@ -1,0 +1,211 @@
+[
+  {
+    "run": "df914ddc-f3a8-497a-94cc-b945bd35aba0",
+    "started": "2026-12-15T21:07:11.708Z",
+    "rate": 30,
+    "seconds": 2,
+    "replicas": 3,
+    "total": 60,
+    "dispatched": 60,
+    "elapsed": 2,
+    "success": 60,
+    "successful_rps": 30,
+    "inside_window": 60,
+    "error_rate": 0,
+    "max_in_flight": 1,
+    "dispatch_p99_ms": 1,
+    "p50": 11,
+    "p95": 17,
+    "p99": 33,
+    "codes": {
+      "201": 60
+    },
+    "passed": false,
+    "rows": {
+      "trade": 60,
+      "decision": 60
+    },
+    "schema": "0010_paper_orders",
+    "versions": {
+      "pg": "16.15",
+      "redis": "v=7.4.11",
+      "node": "v24.22.3",
+      "python": "3.12.14",
+      "django": "5.2.20"
+    },
+    "conditions": {
+      "ports": [
+        9406,
+        9407,
+        9408
+      ],
+      "concurrency": 64,
+      "pool_max": 8,
+      "pool_waiting": 16,
+      "pool_timeout": 2,
+      "pg_insert": true,
+      "access_audit": false,
+      "outbox": false,
+      "ingest_limit": 200000,
+      "cpumax": "400000 100000",
+      "tls": false
+    }
+  },
+  {
+    "run": "a05d98af-7d6c-4cce-88a9-86cf031452ec",
+    "started": "2026-12-15T21:07:13.773Z",
+    "rate": 100,
+    "seconds": 12,
+    "replicas": 3,
+    "total": 1200,
+    "dispatched": 1200,
+    "elapsed": 12,
+    "success": 1200,
+    "successful_rps": 100,
+    "inside_window": 1200,
+    "error_rate": 0,
+    "max_in_flight": 6,
+    "dispatch_p99_ms": 1,
+    "p50": 9,
+    "p95": 13,
+    "p99": 24,
+    "codes": {
+      "201": 1200
+    },
+    "passed": false,
+    "rows": {
+      "trade": 1200,
+      "decision": 1200
+    },
+    "schema": "0010_paper_orders",
+    "versions": {
+      "pg": "16.15",
+      "redis": "v=7.4.11",
+      "node": "v24.22.3",
+      "python": "3.12.14",
+      "django": "5.2.20"
+    },
+    "conditions": {
+      "ports": [
+        9406,
+        9407,
+        9408
+      ],
+      "concurrency": 64,
+      "pool_max": 8,
+      "pool_waiting": 16,
+      "pool_timeout": 2,
+      "pg_insert": true,
+      "access_audit": false,
+      "outbox": false,
+      "ingest_limit": 200000,
+      "cpumax": "400000 100000",
+      "tls": false
+    }
+  },
+  {
+    "run": "cf43fa26-d413-465a-88cd-b30245a1286a",
+    "started": "2026-12-15T21:07:25.854Z",
+    "rate": 300,
+    "seconds": 30,
+    "replicas": 3,
+    "total": 9000,
+    "dispatched": 9000,
+    "elapsed": 30.416349162000003,
+    "success": 6975,
+    "successful_rps": 229.31746222567904,
+    "inside_window": 6804,
+    "error_rate": 0.225,
+    "max_in_flight": 199,
+    "dispatch_p99_ms": 3,
+    "p50": 706,
+    "p95": 859,
+    "p99": 921,
+    "codes": {
+      "201": 6975,
+      "503": 2025
+    },
+    "passed": false,
+    "rows": {
+      "trade": 6975,
+      "decision": 6975
+    },
+    "schema": "0010_paper_orders",
+    "versions": {
+      "pg": "16.15",
+      "redis": "v=7.4.11",
+      "node": "v24.22.3",
+      "python": "3.12.14",
+      "django": "5.2.20"
+    },
+    "conditions": {
+      "ports": [
+        9406,
+        9407,
+        9408
+      ],
+      "concurrency": 64,
+      "pool_max": 8,
+      "pool_waiting": 16,
+      "pool_timeout": 2,
+      "pg_insert": true,
+      "access_audit": false,
+      "outbox": false,
+      "ingest_limit": 200000,
+      "cpumax": "400000 100000",
+      "tls": false
+    }
+  },
+  {
+    "run": "6810cbfa-3412-485f-9598-d946ab29e808",
+    "started": "2026-12-15T21:07:56.382Z",
+    "rate": 30,
+    "seconds": 5,
+    "replicas": 3,
+    "total": 150,
+    "dispatched": 150,
+    "elapsed": 5,
+    "success": 150,
+    "successful_rps": 30,
+    "inside_window": 150,
+    "error_rate": 0,
+    "max_in_flight": 4,
+    "dispatch_p99_ms": 9,
+    "p50": 11,
+    "p95": 20,
+    "p99": 78,
+    "codes": {
+      "201": 150
+    },
+    "passed": false,
+    "rows": {
+      "trade": 150,
+      "decision": 150
+    },
+    "schema": "0010_paper_orders",
+    "versions": {
+      "pg": "16.15",
+      "redis": "v=7.4.11",
+      "node": "v24.22.3",
+      "python": "3.12.14",
+      "django": "5.2.20"
+    },
+    "conditions": {
+      "ports": [
+        9406,
+        9407,
+        9408
+      ],
+      "concurrency": 64,
+      "pool_max": 8,
+      "pool_waiting": 16,
+      "pool_timeout": 2,
+      "pg_insert": true,
+      "access_audit": false,
+      "outbox": false,
+      "ingest_limit": 200000,
+      "cpumax": "400000 100000",
+      "tls": false
+    }
+  }
+]

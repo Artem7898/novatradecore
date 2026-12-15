@@ -62,6 +62,7 @@ async def test_database_error_is_503_without_leaking_details(
 ) -> None:
     service = Mock()
     service.ingest = AsyncMock(side_effect=OperationalError("password=private-database-secret"))
+    service.persist = Mock(side_effect=OperationalError("password=private-database-secret"))
     with patch("trades.api.v1.get_ingest_service", return_value=service):
         response = await AsyncClient().post(URL, trade_payload, content_type="application/json", headers=auth_headers)
     assert response.status_code == 503

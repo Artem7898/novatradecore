@@ -61,6 +61,20 @@ Process counters reset when the serving worker restarts, and different
 workers can report different counts. The p95 latency statistic covers the
 latest 1,024 HTTP requests in that worker.
 
+## Capacity results in demo mode
+
+Open `/dashboard/#service` in the isolated demo. The table compares the
+[baseline](measurements/ingest-before.json) with the [three validation runs](measurements/ingest-after.json)
+on 15 December 2026 UTC. The client counted successful HTTP 201 responses
+through the final reply. Both 300 requests/s runs accepted every submission.
+The final replies arrived 1.16 and 2.37 ms beyond their windows, leaving
+throughput slightly below 300/s. Only the 310 requests/s run passed all
+thresholds. The combined check requires every peak run to pass.
+
+The [measurement report](ingest-capacity.md) describes the setup. Expand the
+archive to see the [earlier lab results](capacity.md). These fixed results
+stay separate from the current worker counters and the selected trade window.
+
 ## Response codes and tests
 
 Authorized requests return 200. Unknown parameters, repeated `days` or
@@ -69,11 +83,18 @@ methods return 405.
 
 Run the view tests with `python -m pytest tests/test_dashboard.py --no-cov`.
 They check access for different roles, UTC boundaries, missing intervals,
-currency separation, symbol ranking, telemetry and the one-query aggregation.
+currency separation, symbol ranking, telemetry, the one-query aggregation
+and consistency between the demo capacity table and saved client reports.
 
 ## Последний час
 
-Параметр `?minutes=60` группирует сделки по 30 двухминутным интервалам UTC, включая незавершённый. Значения очереди и задержки без наблюдений обозначены прочерком. В демонстрационном режиме вкладка метрик отдельно показывает [исторический нагрузочный тест](capacity.md).
+Параметр `?minutes=60` группирует сделки по 30 двухминутным интервалам UTC, включая незавершённый. Значения очереди и задержки без наблюдений обозначены прочерком.
+
+## Контроль пропускной способности
+
+В демонстрационном режиме на вкладке «Метрики» показаны [замеры приёма сделок](ingest-capacity.md) за 15 декабря 2026 года. При подаче 300 запросов/с в течение 30 секунд число ответов HTTP 201 выросло с 7 047 до 9 000, а число ответов HTTP 503 снизилось с 1 953 до нуля. Повтор за 60 секунд дал 18 000 ответов HTTP 201. В обеих сериях последний ответ пришёл после окончания окна, поэтому скорость с учётом ожидания составила 299,9884 и 299,9882 записи/с.
+
+При подаче 310 запросов/с скорость успешной записи составила 309,9834/с. Только в этой серии выполнены все критерии. Для общей приёмки требуется прохождение каждой пиковой серии. [Ранний замер](capacity.md) сохранён в раскрывающемся архиве. Обновление страницы меняет текущие счётчики процесса, результаты нагрузочных тестов остаются прежними.
 
 ## Расчёты в режиме демонстрации
 

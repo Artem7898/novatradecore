@@ -1,8 +1,10 @@
 """Access controls, UTC windows and aggregation for the read-only dashboard."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -228,3 +230,43 @@ def test_lab_snapshot_is_reproducible_and_rolls_back() -> None:
         pytest.skip("PostgreSQL exact NUMERIC lab")
     assert render() == DESTINATION.read_text(encoding="utf-8")
     assert not LedgerBook.objects.exists()
+
+
+@override_settings(NOVA_DEMO_DASHBOARD=True)
+def test_demo_capacity_table_matches_saved_client_measurements() -> None:
+    measurements = Path(__file__).resolve().parents[1] / "docs" / "measurements"
+    before = json.loads((measurements / "ingest-before.json").read_text(encoding="utf-8"))
+    after = json.loads((measurements / "ingest-after.json").read_text(encoding="utf-8"))
+    page = dashboard(_request()).content.decode()
+    assert 'id="capacity-test"' in page
+    runs = {"before": before["runs"]["peak"], **{key: after["runs"][key] for key in ("peak", "repeat", "headroom")}}
+    for name, run in runs.items():
+        row = re.search(rf'<tr data-run="{name}">(.*?)</tr>', page, re.DOTALL)
+        assert row is not None
+        assert f"{run['seconds']} с" in row[1]
+        assert re.findall(r"<td [^>]*>([^<]*)</td>", row[1]) == [
+            f"{run['rate']}/с",
+            f"{run['success']:,} / {run['total']:,}".replace(",", " "),
+            f"{run['codes'].get('503', 0):,}".replace(",", " "),
+            f"{run['successful_rps']:.4f}".replace(".", ","),
+            f"{run['p95']} / {run['p99']} мс",
+        ]
+    assert after["complete"] and not after["passed"]
+    assert after["peak_summary"]["passed_series"] == ["headroom"]
+    assert "Общий критерий не выполнен" in page
+    for name in ("peak", "repeat"):
+        run = runs[name]
+        assert run["late_successes"] == 1 and run["tail_only_shortfall"]
+        assert f"{run['tail_ms']:.2f} мс".replace(".", ",") in page
+    assert "1 000 из 1 000 · p95 16 мс" in page
+    assert "4 364 из 6 000 · p95 941 мс" in page
+    assert "1 636 запросов с кодом 503" in page
+
+
+@pytest.mark.django_db
+@override_settings(NOVA_DEMO_DASHBOARD=False)
+def test_staff_dashboard_omits_lab_capacity_numbers() -> None:
+    user = _staff(active=True, staff=True, permitted=True)
+    page = dashboard(_request(user=user)).content.decode()
+    assert 'id="capacity-test"' not in page and 'data-run="peak"' not in page
+    assert "4 364 из 6 000" not in page and 'id="measure"' in page

@@ -1,0 +1,214 @@
+{
+  "commit": "88ac1ab45f0453834eb151f940f21d3557070d73",
+  "runs": {
+    "warmup": {
+      "run": "1bcb3c0c-bab1-44b6-a62d-d3c12bce5f2f",
+      "started": "2026-12-15T21:14:41.111Z",
+      "rate": 30,
+      "seconds": 2,
+      "replicas": 3,
+      "total": 60,
+      "dispatched": 60,
+      "elapsed": 2,
+      "success": 60,
+      "successful_rps": 30,
+      "inside_window": 60,
+      "error_rate": 0,
+      "max_in_flight": 1,
+      "dispatch_p99_ms": 5,
+      "p50": 11,
+      "p95": 16,
+      "p99": 23,
+      "codes": {
+        "201": 60
+      },
+      "passed": false,
+      "rows": {
+        "trade": 60,
+        "decision": 60
+      },
+      "schema": "0010_paper_orders",
+      "versions": {
+        "pg": "16.15",
+        "redis": "v=7.4.11",
+        "node": "v24.22.3",
+        "python": "3.12.14",
+        "django": "5.2.20"
+      },
+      "conditions": {
+        "ports": [
+          9406,
+          9407,
+          9408
+        ],
+        "concurrency": 64,
+        "pool_max": 8,
+        "pool_waiting": 16,
+        "pool_timeout": 2,
+        "pg_insert": true,
+        "access_audit": false,
+        "outbox": false,
+        "ingest_limit": 200000,
+        "cpumax": "400000 100000",
+        "tls": false
+      }
+    },
+    "normal": {
+      "run": "3bf0f78a-72ec-415e-af5f-883d8e2dfd06",
+      "started": "2026-12-15T21:14:43.172Z",
+      "rate": 100,
+      "seconds": 12,
+      "replicas": 3,
+      "total": 1200,
+      "dispatched": 1200,
+      "elapsed": 12.002209042999999,
+      "success": 1200,
+      "successful_rps": 99.9815946965089,
+      "inside_window": 1199,
+      "error_rate": 0,
+      "max_in_flight": 6,
+      "dispatch_p99_ms": 1,
+      "p50": 9,
+      "p95": 13,
+      "p99": 18,
+      "codes": {
+        "201": 1200
+      },
+      "passed": false,
+      "rows": {
+        "trade": 1200,
+        "decision": 1200
+      },
+      "schema": "0010_paper_orders",
+      "versions": {
+        "pg": "16.15",
+        "redis": "v=7.4.11",
+        "node": "v24.22.3",
+        "python": "3.12.14",
+        "django": "5.2.20"
+      },
+      "conditions": {
+        "ports": [
+          9406,
+          9407,
+          9408
+        ],
+        "concurrency": 64,
+        "pool_max": 8,
+        "pool_waiting": 16,
+        "pool_timeout": 2,
+        "pg_insert": true,
+        "access_audit": false,
+        "outbox": false,
+        "ingest_limit": 200000,
+        "cpumax": "400000 100000",
+        "tls": false
+      }
+    },
+    "peak": {
+      "run": "3782aedc-e91e-41e5-813e-4a4a78ea555d",
+      "started": "2026-12-15T21:14:55.259Z",
+      "rate": 300,
+      "seconds": 30,
+      "replicas": 3,
+      "total": 9000,
+      "dispatched": 9000,
+      "elapsed": 30.397873362000002,
+      "success": 7047,
+      "successful_rps": 231.82542791988092,
+      "inside_window": 6890,
+      "error_rate": 0.217,
+      "max_in_flight": 202,
+      "dispatch_p99_ms": 3,
+      "p50": 700,
+      "p95": 870,
+      "p99": 957,
+      "codes": {
+        "201": 7047,
+        "503": 1953
+      },
+      "passed": false,
+      "rows": {
+        "trade": 7047,
+        "decision": 7047
+      },
+      "schema": "0010_paper_orders",
+      "versions": {
+        "pg": "16.15",
+        "redis": "v=7.4.11",
+        "node": "v24.22.3",
+        "python": "3.12.14",
+        "django": "5.2.20"
+      },
+      "conditions": {
+        "ports": [
+          9406,
+          9407,
+          9408
+        ],
+        "concurrency": 64,
+        "pool_max": 8,
+        "pool_waiting": 16,
+        "pool_timeout": 2,
+        "pg_insert": true,
+        "access_audit": false,
+        "outbox": false,
+        "ingest_limit": 200000,
+        "cpumax": "400000 100000",
+        "tls": false
+      }
+    },
+    "recovery": {
+      "run": "f375d10b-dc61-4748-ad6f-682269fb1478",
+      "started": "2026-12-15T21:15:25.786Z",
+      "rate": 30,
+      "seconds": 5,
+      "replicas": 3,
+      "total": 150,
+      "dispatched": 150,
+      "elapsed": 5,
+      "success": 150,
+      "successful_rps": 30,
+      "inside_window": 150,
+      "error_rate": 0,
+      "max_in_flight": 4,
+      "dispatch_p99_ms": 4,
+      "p50": 11,
+      "p95": 19,
+      "p99": 98,
+      "codes": {
+        "201": 150
+      },
+      "passed": false,
+      "rows": {
+        "trade": 150,
+        "decision": 150
+      },
+      "schema": "0010_paper_orders",
+      "versions": {
+        "pg": "16.15",
+        "redis": "v=7.4.11",
+        "node": "v24.22.3",
+        "python": "3.12.14",
+        "django": "5.2.20"
+      },
+      "conditions": {
+        "ports": [
+          9406,
+          9407,
+          9408
+        ],
+        "concurrency": 64,
+        "pool_max": 8,
+        "pool_waiting": 16,
+        "pool_timeout": 2,
+        "pg_insert": true,
+        "access_audit": false,
+        "outbox": false,
+        "ingest_limit": 200000,
+        "cpumax": "400000 100000",
+        "tls": false
+      }
+    }
+  }
+}

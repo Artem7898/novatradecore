@@ -4,6 +4,12 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Trade ingestion at 300 requests/s
+
+- Add an opt-in worker pool for v1 POST, an atomic Redis rate counter and a [Compose overlay](docker-compose.capacity.yml). Standard quotas and settings stay in place. No schema change.
+- Add an isolated [capacity lab and before/after report](docs/ingest-capacity.md) with status counts, client latency and PostgreSQL reconciliation. The initial two 300/s runs with the profile enabled completed 27,000 writes without an HTTP error.
+- Update the demo metrics, chapter 25 of the bilingual guide and both caption tracks. Preserve the earlier benchmark as a historical comparison.
+
 ### Paper orders and venue controls
 
 - Add an isolated [paper session](docs/paper-controls.md) with idempotent limit orders, partial fills, two-phase replacements and a versioned event log. [Migration 0010](docs/paper-migration.md) adds three tables. Existing trade ingestion, history and inventory paths are unchanged.

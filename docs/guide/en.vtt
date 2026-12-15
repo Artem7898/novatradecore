@@ -349,23 +349,17 @@ A dry run counts pending notifications.
 The receiver must recognize repeated
 deliveries by event identifier.
 
-00:06:26.115 --> 00:06:28.878
-In the metrics tab, distinguish recorded
+00:06:26.115 --> 00:06:30.854
+Both tests ran for 30 seconds
+at 300 requests per second.
 
-00:06:28.878 --> 00:06:31.681
-load tests from current process counters.
+00:06:31.568 --> 00:06:38.824
+Over 20% of requests failed at first.
+After tuning, all 9,000 trades were saved.
 
-00:06:31.798 --> 00:06:35.477
-At one hundred requests
-per second the lab accepted
-
-00:06:35.477 --> 00:06:39.197
-every trade. At three hundred,
-some requests failed.
-
-00:06:39.465 --> 00:06:44.253
-For a temporary failure, back off and
-retry with the original event key.
+00:06:39.027 --> 00:06:43.661
+A separate test at 310 requests
+per second showed no failures.
 
 00:06:45.032 --> 00:06:48.938
 A separate command handles

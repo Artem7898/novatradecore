@@ -1,0 +1,13 @@
+# Optional overlay for an already configured production stack. See docs/ingest-capacity.md.
+# Keep the site's quotas, TLS, authentication, outbox and audit policies.
+services:
+  web:
+    command: ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--workers", "3", "--limit-concurrency", "64"]
+    environment:
+      DATABASE_POOL_ENABLED: "true"
+      DATABASE_POOL_MAX: "8"
+      DATABASE_POOL_WAITING: "16"
+      DATABASE_POOL_TIMEOUT: "2"
+      NOVA_PG_INSERT: "true"
+      NOVA_INGEST_WORKERS: "4"
+      NOVA_REDIS_COUNTER: "true"

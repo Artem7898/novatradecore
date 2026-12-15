@@ -10,6 +10,8 @@ with ZipFile(wheels[0]) as wheel:
     files = set(wheel.namelist())
 required = {
     "config/asgi.py",
+    "config/ingest.py",
+    "trades/services/admission.py",
     "trades/templates/trades/dashboard.html",
     "trades/templates/trades/lab.html",
     "trades/templates/trades/replays.html",

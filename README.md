@@ -211,3 +211,12 @@ Copyright © 2026 Artem Alimpiev ([ORCID](https://orcid.org/0009-0007-6740-7242)
 ## Capacity and recovery
 
 See [measured capacity and drill results](docs/capacity.md) before sizing production.
+
+For the authenticated v1 trade endpoint, the [300 requests/s profile](docs/ingest-capacity.md) recorded **27,000 HTTP 201 responses and zero 503s** in the 30 s and 60 s trials. At 310 requests/s it completed 309.98 writes/s including the final response. The report explains the strict throughput check, database reconciliation, settings and rollback. The standard client quota stays at 300 per **minute**.
+
+Reproduce on an isolated Linux host with Docker, the pinned PostgreSQL and Redis images and Node.js 20+.
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/capacity_lab.py --extended --output capacity-run.json
+```

@@ -18,6 +18,8 @@ main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.titl
 @media(max-width:730px){header .wrap{height:auto;flex-wrap:wrap;padding-top:17px}.tabs{order:3;width:100%;height:46px;gap:24px}.brand{font-size:18px}.brand svg{width:30px}.card,.tiles>div{padding:15px;border-radius:13px}.tiles{gap:10px}.tiles .val{font-size:25px}.toolbar{flex-wrap:wrap;gap:7px}.casegrid{grid-template-columns:1fr}#cases{display:flex;flex-wrap:wrap}#cases button{font-size:12px;background:#f6f7fa;padding:7px 9px}h1{font-size:26px}h2{font-size:16px}.title{gap:14px}.sym{grid-template-columns:1.5fr .9fr 1fr .75fr;font-size:12px}.status{font-size:11px}.seg button{padding:8px 7px;font-size:12px}.tiles .muted{font-size:13px}body{font-size:13px}.column em{font-size:10px}#plot{margin-left:36px;height:178px}}
 .ledger-row{display:grid;grid-template-columns:1.1fr 1fr 1.4fr 1fr;gap:6px;align-items:center}.ledger-row span:not(:first-child){text-align:right}.decision{display:grid;grid-template-columns:1fr 2fr 7fr;gap:12px;align-items:center}.blocked{color:#b2383f}.decision span{line-height:1.45}
 @media(max-width:730px){.tabs{gap:15px;font-size:12px;justify-content:space-between}.ledger-row{font-size:11px;gap:3px}.decision{grid-template-columns:1fr 2fr;gap:5px}.decision .caption{grid-column:1/-1}.card .seg button{font-size:11.5px}}
+.benchmarks{border-collapse:collapse;width:100%;text-align:right}.benchmarks th,.benchmarks td{padding:11px 6px;border-bottom:1px solid var(--edge)}.benchmarks th:first-child{text-align:left}.benchmarks thead th{font-size:12px;color:var(--muted);font-weight:550}.benchmarks td:nth-child(5){font-weight:650}#capacity-test summary{cursor:pointer;color:var(--indigo);font-weight:550}
+@media(max-width:850px){.benchmarks,.benchmarks tbody,.benchmarks th{display:block}.benchmarks thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.benchmarks tr{display:block;border-top:1px solid var(--edge);padding:10px 0}.benchmarks td,.benchmarks th{border:0;padding:3px 0}.benchmarks td{display:flex;justify-content:space-between;gap:8px}.benchmarks td:before{content:attr(data-label);color:var(--muted);font-weight:400}}
 </style></head>
 <body>
 <header><div class="wrap">
@@ -41,7 +43,7 @@ main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.titl
 </div>
 <div class="card"><div class="row"><h2>Активные пары</h2><span class="muted caption">До 8 пар по числу сделок</span></div>
 <div class="line head sym"><span>Пара</span><span>Сделки</span><span>Высокий риск</span><span>Доля</span></div><div id="pairs"></div></div>
-{% if demo %}<p class="gutter caption">В обзоре отображаются тестовые записи и результаты нагрузки. Во вкладке Solana доступны исторические транзакции mainnet.</p>{% endif %}
+{% if demo %}<p class="gutter caption">В обзоре отображаются тестовые записи. Результаты нагрузочных тестов доступны во вкладке «Метрики». Во вкладке Solana доступны исторические транзакции mainnet.</p>{% endif %}
 </section>
 <section id="solana" hidden>
 <div class="casegrid"><div class="card"><h2>Примеры mainnet</h2><div id="cases"></div></div>
@@ -49,15 +51,30 @@ main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.titl
 <div class="row gutter"><button class="primary" id="verify">Проверить через RPC</button><button id="reset">Показать из файла</button></div><p role="status" id="rpcMsg" class="caption gutter"></p></div></div></section>
 {% if demo %}{% include "trades/lab.html" %}{% endif %}
 <section id="service" hidden>{% if demo %}
-<div class="card" style="margin-bottom:18px">
-<div class="row"><h2>Нагрузочный тест</h2><span class="muted caption">15 декабря 2026 · 3 процесса · PostgreSQL и Redis</span></div>
-<p class="subtitle">Доля принятых сделок при заданной частоте запросов</p>
+<div class="card" id="capacity-test" style="margin-bottom:18px">
+<div class="row"><h2>Приём сделок · цель 300 успешных записей/с</h2><span class="tag warn">Общий критерий не выполнен</span></div>
+<p class="subtitle">Лабораторный замер · 15 декабря 2026 · 21:14–21:23 UTC · 3 процесса · 4 CPU · PostgreSQL и Redis</p>
+<table class="benchmarks gutter" aria-label="Сравнение результатов нагрузочного теста">
+<thead><tr><th scope="col">Серия</th><th scope="col">Подача</th><th scope="col">HTTP 201 / всего</th><th scope="col">HTTP 503</th><th scope="col">Успешно/с</th><th scope="col">p95 / p99</th></tr></thead>
+<tbody>
+<tr data-run="before"><th scope="row">До изменений · 30 с</th><td data-label="Подача">300/с</td><td data-label="HTTP 201 / всего">7 047 / 9 000</td><td data-label="HTTP 503">1 953</td><td data-label="Успешно/с">231,8254</td><td data-label="p95 / p99">870 / 957 мс</td></tr>
+<tr data-run="peak"><th scope="row">После изменений · 30 с</th><td data-label="Подача">300/с</td><td data-label="HTTP 201 / всего">9 000 / 9 000</td><td data-label="HTTP 503">0</td><td data-label="Успешно/с">299,9884</td><td data-label="p95 / p99">7 / 9 мс</td></tr>
+<tr data-run="repeat"><th scope="row">Повтор · 60 с</th><td data-label="Подача">300/с</td><td data-label="HTTP 201 / всего">18 000 / 18 000</td><td data-label="HTTP 503">0</td><td data-label="Успешно/с">299,9882</td><td data-label="p95 / p99">12 / 41 мс</td></tr>
+<tr data-run="headroom"><th scope="row">Проверка с запасом · 30 с</th><td data-label="Подача">310/с</td><td data-label="HTTP 201 / всего">9 300 / 9 300</td><td data-label="HTTP 503">0</td><td data-label="Успешно/с">309,9834</td><td data-label="p95 / p99">7 / 14 мс</td></tr>
+</tbody>
+</table>
+<p class="caption gutter">После изменений при подаче 300 запросов/с сервер принял все 27 000 сделок. Последний ответ пришёл на 1,16 мс позже конца 30-секундного окна и на 2,37 мс позже конца минутного окна. Время ожидания входит в расчёт скорости. Все критерии выполнены только при подаче 310 запросов/с.</p>
+<details class="gutter">
+<summary>Архивный нагрузочный тест · 15 декабря 2026</summary>
+<p class="subtitle">Доля принятых сделок в раннем тесте на трёх процессах</p>
 <div class="row gutter"><strong>100 запросов/с</strong><span>1 000 из 1 000 · p95 16 мс</span></div>
 <div class="split" style="margin-top:7px"><i style="width:100%"></i></div>
 <div class="row gutter"><strong>300 запросов/с</strong><span>4 364 из 6 000 · p95 941 мс</span></div>
 <div class="split" style="margin-top:7px"><i style="width:72.7333%"></i><b class="risk" style="width:27.2667%"></b></div>
-<p class="caption gutter">Второй прогон длился 20 секунд. Сервер отклонил 1 636 запросов с кодом 503. Тройной запас к пику пока не подтверждён.</p>
+<p class="caption gutter">Второй прогон длился 20 секунд. Сервер отклонил 1 636 запросов с кодом 503.</p>
+</details>
 </div>
+<h2 style="margin-bottom:12px">Текущие показатели процесса</h2>
 {% endif %}<div class="tiles" id="measure"></div><div class="card gutter"><h2>Как читать показатели</h2><p class="subtitle">Счётчики текущего процесса с момента запуска. При нескольких процессах для общей статистики используйте Prometheus. Нулевое значение может означать отсутствие наблюдений.</p></div></section>
 <footer class="row"><span>NovaTradeCore · UTC</span><a href="/health/ready/" class="link">Готовность сервиса ↗</a></footer>
 </main>

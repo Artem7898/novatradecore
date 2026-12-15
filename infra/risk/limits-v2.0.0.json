@@ -1,0 +1,16 @@
+{
+  "version": "risk-v2.0.0",
+  "kill_switch": false,
+  "max_quantity": "100",
+  "max_notional_usd": "10000",
+  "review_notional_usd": "5000",
+  "max_exposure_usd": "20000",
+  "max_concentration_bps": 2500,
+  "max_trades_60s": 3,
+  "max_daily_trades": 8,
+  "max_daily_notional_usd": "30000",
+  "max_daily_loss_usd": "5000",
+  "max_drawdown_bps": 1000,
+  "max_depeg_bps": 100,
+  "max_fx_age_s": 60
+}

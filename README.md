@@ -29,9 +29,17 @@ python -m trades.adapters.solana tests/fixtures/solana/transactions.json
 | Rejected transactions | 0 |
 | Chain verified | False |
 
-The current prototype uses synthetic reference data.
-Protocol-specific DEX verification and historical mainnet
-validation are planned development milestones.
+This example uses synthetic reference data. A separate, read-only
+[Solana verifier](docs/solana-verification.md) checks supported Jupiter v6 routes,
+Raydium CPMM/CLMM, Meteora DLMM and one Orca Whirlpool. Replay the recorded
+mainnet examples locally or use an explicit signature for a live RPC check.
+
+```bash
+python -m trades.solana_verify --file tests/fixtures/solana/jupiter_shared_accounts_route_v2.json
+```
+
+A saved response never establishes finality. Route totals and pool transfers
+describe different levels of the same transaction and must not be added together.
 
 [Solana Documentation](docs/solana-adapter.md) ·
 [Source Code](trades/adapters/solana.py) ·
@@ -39,22 +47,25 @@ validation are planned development milestones.
 
 A service for normalized trade ingestion and deterministic risk assessment using Django 5.2 LTS, Python 3.12/3.13 and PostgreSQL. English · [Русский](README_RU.md).
 
-The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. A message broker, WebSocket alerts and automatic TypeScript generation are not implemented.
+The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. Optional [Redis Streams delivery](docs/events.md) supports [HTTPS webhooks](docs/webhooks.md). See [API v2 and TypeScript SDK](docs/api-v2.md) for trade history and [access policies](docs/identity.md) for permissions.
 
-## Videos in English and Russian
+## Record a trade and check a Solana swap
 
-| Quick demo · 01:32 | Hands-on course · 11:10 |
-|---|---|
-| [![Download the 92-second demo in English and Russian (MP4)](docs/demo/cover.png)](docs/demo/novatradecore.mp4?raw=true) | [![Browse all 29 chapters of the English and Russian course](docs/training/cover.png)](docs/training/README.md) |
-| Select the cover to download the demo. [Follow the commands](docs/demo/README.md) to submit a trade, retry it and replay Uniswap V2 swaps offline from **00:55**. | Select the cover for the index of all 29 chapters. The three downloads below make up the complete course, with English and Russian narration, captions and chapter markers. |
+[Download the video guide](docs/guide/novatradecore-guide.mp4?raw=true) · **07:14** · [27 chapters and captions](docs/guide/README.md) · [Trade requests and responses](docs/trade-walkthrough.md)
 
-| Download | Duration | What you’ll do |
-|---|---:|---|
-| [1. Your first trade](docs/training/01-first-trade.mp4?raw=true) | 03:42 | Start the local stack, check readiness, send a trade and verify its exact value. |
-| [2. Risk and retries](docs/training/02-risk-and-retries.mp4?raw=true) | 03:40 | Compare risk scores, retry a request, handle a conflict and find the saved record in Django admin. |
-| [3. Uniswap V2 and practice](docs/training/03-uniswap-v2.mp4?raw=true) | 03:48 | Replay synthetic swaps, check duplicates and precision, investigate possible reorganizations and run tests. |
+[![Record a purchase, check a sale and reconcile Solana swaps](docs/guide/cover.png)](docs/guide/novatradecore-guide.mp4?raw=true)
 
-After cloning the repository, open `docs/training/course.m3u` in VLC to play the course in order. English plays by default. Choose **Audio → Audio Track → Russian** for Russian narration and **Subtitle → Sub Track** for captions.
+NovaTradeCore records fills executed on an exchange. It cannot place orders or move funds. Follow a SOL/USDC purchase at **00:45** and a sale at **01:20**. Inspect retries, risk and history, then explore the dashboard at **02:39**, Solana at **03:10** and cost basis at **05:01**. In VLC, choose **Audio → Audio Track → English**. Russian is the default.
+
+Try the same examples from the repository root with [uv](https://docs.astral.sh/uv/) and Python 3.12 or 3.13.
+
+```bash
+uv sync --frozen
+uv run --frozen python -m scripts.trade_walkthrough
+uv run --frozen python -m scripts.dashboard_walkthrough
+```
+
+Open <http://127.0.0.1:8042/dashboard/> and look for two buys, one sell and one high-risk record. Ctrl+C stops the viewer. Each script uses its own temporary database. The RPC demo at **04:14** runs on a separate server. See the [PostgreSQL migration check](docs/migration-check.md) before upgrading your own instance.
 
 ## Development setup
 
@@ -110,7 +121,7 @@ Input contract:
 - `side` is `BUY` or `SELL`. Unknown fields are rejected.
 - `(exchange_id, trade_id)` is the idempotency key. A replay must contain the same trade data.
 
-Responses contain `id`, `symbol`, `side`, `price`, `quantity`, `notional`, `quote_currency`, `risk` and `created_at`. Decimal values are JSON strings. `notional = price × quantity` is the trade value in its quote currency, **not P&L**. Position cost basis, profit and fees are not calculated. The risk threshold treats USD/USDT/USDC at nominal 1:1 parity; no FX conversion or stablecoin depeg assessment is performed.
+Responses contain `id`, `symbol`, `side`, `price`, `quantity`, `notional`, `quote_currency`, `risk` and `created_at`. Decimal values are JSON strings. `notional = price × quantity` is the trade value in its quote currency, **not P&L**. The separate [ledger](docs/ledger.md) calculates position cost, realized P&L and fees from explicit accounting inputs. The risk threshold treats USD/USDT/USDC at nominal 1:1 parity; no FX conversion or stablecoin depeg assessment is performed.
 
 Current risk rules add 60 points for notional strictly above 1,000,000 quote units and 40 points for quantity strictly above 10,000. A score of at least 50 is high risk. These simple thresholds need business approval before use in trading decisions.
 
@@ -119,6 +130,7 @@ Current risk rules add 60 points for notional strictly above 1,000,000 quote uni
 | 201 | New trade persisted |
 | 200 | Identical event already exists |
 | 401 | Missing or invalid Bearer token |
+| 403 | Access policy denies the request |
 | 409 | Existing event key has different trade data |
 | 413 | Request body exceeds 64 KiB |
 | 422 | Invalid JSON or input contract violation |
@@ -182,3 +194,11 @@ Supported Python versions are **3.12 and 3.13** (`>=3.12,<3.14`). Runtime depend
 NovaTradeCore is licensed under the [MIT License](LICENSE).
 
 Copyright © 2026 Artem Alimpiev ([ORCID](https://orcid.org/0009-0007-6740-7242)).
+
+[Position accounting, cost basis and explicit FX](docs/ledger.md) are available through the separate reconcile_book management command.
+
+[Dashboard](docs/dashboard.md) · [Telemetry](docs/telemetry.md) · [Audit](docs/risk-audit.md) · [Service objectives](docs/slo.md)
+
+## Capacity and recovery
+
+See [measured capacity and drill results](docs/capacity.md) before sizing production.

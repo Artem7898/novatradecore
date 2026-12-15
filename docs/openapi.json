@@ -1,0 +1,553 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NovaTradeCore Trade API",
+    "version": "2.0.0"
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/trades/ingest/": {
+      "post": {
+        "operationId": "ingestTrade",
+        "summary": "Create a trade, or return a matching replay.",
+        "description": "The event key is (exchange_id, trade_id). Scoped credentials require trades:write. Legacy ingestion credentials are supported according to deployment policy.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "New trade.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, transport or exchange denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed. Body is unspecified."
+          },
+          "409": {
+            "description": "Existing event with different trade data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid trade payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Admission control, trade storage or event queue unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/trades/": {
+      "get": {
+        "operationId": "listTrades",
+        "summary": "List authorized trades, newest first.",
+        "description": "Requires trades:read over HTTPS. Ordered by created_at then UUID, both descending. Repeat filters with the next cursor. A null cursor ends the traversal. Repeated, empty or unrecognized parameters are rejected.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "exchange_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\S+$",
+              "maxLength": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{1,14}/(USD|USDC|USDT)$",
+              "maxLength": 20
+            }
+          },
+          {
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BUY",
+                "SELL"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Signed continuation valid for 900 seconds."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query or invalid or expired cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, transport or exchange denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed. Body is unspecified."
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Admission control or trade storage unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "TradeInput": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "side",
+          "price",
+          "quantity",
+          "exchange_id",
+          "trade_id"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,14}/(USD|USDC|USDT)$",
+            "maxLength": 20
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "BUY",
+              "SELL"
+            ]
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,9})?$",
+            "description": "Positive decimal string. Zero is invalid.",
+            "not": {
+              "pattern": "^0(\\.0+)?$"
+            }
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,9})?$",
+            "description": "Positive decimal string. Zero is invalid.",
+            "not": {
+              "pattern": "^0(\\.0+)?$"
+            }
+          },
+          "exchange_id": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "maxLength": 50
+          },
+          "trade_id": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "Risk": {
+        "type": "object",
+        "required": [
+          "is_high_risk",
+          "risk_score",
+          "reason"
+        ],
+        "properties": {
+          "is_high_risk": {
+            "type": "boolean"
+          },
+          "risk_score": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "IngestResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "symbol",
+          "side",
+          "price",
+          "quantity",
+          "notional",
+          "quote_currency",
+          "risk",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,14}/(USD|USDC|USDT)$",
+            "maxLength": 20
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "BUY",
+              "SELL"
+            ]
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "notional": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "quote_currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "USDC",
+              "USDT"
+            ]
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HistoryItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "symbol",
+          "side",
+          "price",
+          "quantity",
+          "notional",
+          "quote_currency",
+          "risk",
+          "created_at",
+          "exchange_id",
+          "trade_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,14}/(USD|USDC|USDT)$",
+            "maxLength": 20
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "BUY",
+              "SELL"
+            ]
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "notional": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          },
+          "quote_currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "USDC",
+              "USDT"
+            ]
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exchange_id": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "maxLength": 50
+          },
+          "trade_id": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "maxLength": 100
+          }
+        }
+      },
+      "TradePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

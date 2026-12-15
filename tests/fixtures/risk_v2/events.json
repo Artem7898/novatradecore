@@ -1,0 +1,97 @@
+[
+  {
+    "account": "demo",
+    "timestamp_s": 1797336000,
+    "trade": {
+      "symbol": "SOL/USDC",
+      "side": "BUY",
+      "price": "100",
+      "quantity": "10",
+      "exchange_id": "simulation",
+      "trade_id": "demo-1"
+    },
+    "fill_price": "100",
+    "fill_quantity": "10",
+    "equity_before_usd": "100000",
+    "equity_after_usd": "100000",
+    "fx_usd": "1",
+    "fx_timestamp_s": 1797335999,
+    "fx_source": "synthetic"
+  },
+  {
+    "account": "demo",
+    "timestamp_s": 1797336005,
+    "trade": {
+      "symbol": "SOL/USDC",
+      "side": "BUY",
+      "price": "100",
+      "quantity": "50",
+      "exchange_id": "simulation",
+      "trade_id": "demo-2"
+    },
+    "fill_price": "100",
+    "fill_quantity": "50",
+    "equity_before_usd": "100000",
+    "equity_after_usd": "100000",
+    "fx_usd": "1",
+    "fx_timestamp_s": 1797336004,
+    "fx_source": "synthetic"
+  },
+  {
+    "account": "demo",
+    "timestamp_s": 1797336010,
+    "trade": {
+      "symbol": "SOL/USDC",
+      "side": "BUY",
+      "price": "100",
+      "quantity": "10",
+      "exchange_id": "simulation",
+      "trade_id": "demo-3"
+    },
+    "fill_price": "100",
+    "fill_quantity": "10",
+    "equity_before_usd": "100000",
+    "equity_after_usd": "99000",
+    "fx_usd": "0.97",
+    "fx_timestamp_s": 1797336009,
+    "fx_source": "synthetic"
+  },
+  {
+    "account": "demo",
+    "timestamp_s": 1797336015,
+    "trade": {
+      "symbol": "SOL/USDC",
+      "side": "BUY",
+      "price": "100",
+      "quantity": "1",
+      "exchange_id": "simulation",
+      "trade_id": "demo-4"
+    },
+    "fill_price": "100",
+    "fill_quantity": "1",
+    "equity_before_usd": "99000",
+    "equity_after_usd": "99000",
+    "fx_usd": "1",
+    "fx_timestamp_s": 1797336014,
+    "fx_source": "synthetic"
+  },
+  {
+    "account": "demo",
+    "timestamp_s": 1797336085,
+    "trade": {
+      "symbol": "SOL/USDC",
+      "side": "BUY",
+      "price": "100",
+      "quantity": "99",
+      "exchange_id": "simulation",
+      "trade_id": "demo-5"
+    },
+    "fill_price": "110",
+    "fill_quantity": "99",
+    "equity_before_usd": "99000",
+    "equity_after_usd": "89000",
+    "fx_usd": "1",
+    "fx_timestamp_s": 1797336084,
+    "fx_source": "synthetic"
+  }
+]

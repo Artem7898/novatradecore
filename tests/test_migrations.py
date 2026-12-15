@@ -12,6 +12,11 @@ from django.db.migrations.recorder import MigrationRecorder
 from trades.models import Trade
 
 
+def _restore_trades_schema() -> None:
+    executor = MigrationExecutor(connection)
+    executor.migrate(executor.loader.graph.leaf_nodes("trades"))
+
+
 @pytest.fixture
 def stored_trade() -> Trade:
     return Trade.objects.create(
@@ -113,7 +118,7 @@ def test_financial_migration_upgrade_and_rollback_preserve_legacy_pnl() -> None:
         assert Trade.objects.get(pk=old_row.pk).notional == Decimal("1577.625")
     finally:
         # Never leave the shared test database in a historical schema after a failure.
-        MigrationExecutor(connection).migrate(latest_target)
+        _restore_trades_schema()
 
 
 @pytest.mark.postgresql
@@ -165,4 +170,4 @@ def test_invalid_legacy_record_aborts_financial_migration_atomically() -> None:
     finally:
         if legacy_model is not None and record_id is not None:
             legacy_model.objects.filter(pk=record_id).update(price=Decimal("150.25"))
-        MigrationExecutor(connection).migrate(latest_target)
+        _restore_trades_schema()

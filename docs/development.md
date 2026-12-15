@@ -10,11 +10,22 @@
 
 | Набор | Состав и установка |
 |---|---|
-| Runtime | Django, ASGI server, Pydantic, PostgreSQL/Redis clients, dotenv, structlog; `uv sync --frozen --no-dev` |
+| Runtime | Django, ASGI server, Pydantic, PostgreSQL/Redis clients, dotenv, structlog, PyJWT с поддержкой криптографии; `uv sync --frozen --no-dev` |
 | `dev` | pytest, Hypothesis, coverage, Ruff, Pyright, Bandit, pip-audit, pre-commit и сборка; устанавливается по умолчанию через `uv sync --frozen` |
 | `load` | Locust; подключается явно через `uv sync --frozen --group load` |
 
 `uv` создаёт `.venv` внутри репозитория. Команды `uv run --frozen ...` используют это окружение; ручная активация не требуется. `.venv`, `.env` и результаты обычных проверок исключены из Git. `package-lock.json` не является файлом зависимостей Python.
+
+## Быстрый старт без Docker
+
+Для проверки сохранённых DEX-примеров достаточно исходников из корня проекта и Python 3.12 или 3.13. Эти команды читают локальные файлы и не требуют `.env`.
+
+```bash
+python -B -S -m trades.solana_verify --file tests/fixtures/solana/meteora_swap2.json
+python -B -S -m trades.reconcile_dex tests/fixtures/uniswap_v2/clean.json --manifest tests/fixtures/uniswap_v2/manifest.json
+```
+
+[Solana](solana-verification.md) разбирает сохранённый маршрут и вложенный обмен. [Uniswap V2](dex-adapter.md) сверяет синтетические логи Ethereum. Для [расчёта результата по пяти проводкам](ledger.md#пример-без-внешних-сервисов) требуется также установить зависимости через `uv`. Локальный пример учёта работает с SQLite в памяти.
 
 ## Локальный запуск в Docker
 
@@ -25,7 +36,7 @@ make init
 make up
 ```
 
-`make init` создаёт `.env` с независимыми случайными секретами, правами `0600` и клиентом `local-ingestor`. Существующий файл сохраняется: повторный вызов завершается сообщением, а не заменяет настройки. `.env.example` содержит только шаблон; его пустые пароли не подходят для запуска. Не коммитьте заполненный `.env`.
+`make init` создаёт `.env` с независимыми случайными секретами, правами `0600` и клиентом `local-ingestor`. Существующий файл сохраняется: повторный вызов завершается с ненулевым кодом и сообщением о сохранении настроек. `.env.example` содержит только шаблон; его пустые пароли не подходят для запуска. Не коммитьте заполненный `.env`.
 
 `make up` последовательно поднимает PostgreSQL и Redis, собирает web, выполняет миграции и `collectstatic`, затем запускает API на `http://127.0.0.1:8000`. В development Compose код `config/` и `trades/` подключён read-only bind mounts, Uvicorn работает с reload. PostgreSQL и Redis не публикуют порты на хост.
 
@@ -36,7 +47,9 @@ docker compose logs --tail=100 web
 docker compose run --rm web python manage.py createsuperuser
 ```
 
-Для пробного ingestion используйте [пример API](api.md). Django admin доступен на `/admin/`; торговые события в нём доступны только для чтения.
+Войдите с созданной учётной записью через [Django admin](http://127.0.0.1:8000/admin/) и откройте [панель](http://127.0.0.1:8000/dashboard/). До входа при переходе на `/` ожидается перенаправление и ответ 403. Для обычного просмотра достаточно активной учётной записи сотрудника с `trades.view_trade`. Создавать и изменять сделки в admin нельзя.
+
+Для первой записи используйте [пример API](api.md). Клиент `local-ingestor` из `make init` может отправлять сделки через v1. Для чтения через v2 отдельно нужны HTTPS и [политика доступа](identity.md). В локальном Compose PostgreSQL и Redis доступны внутри сети контейнеров. Для проверки применённых миграций в этой БД выполните `docker compose run --rm web python manage.py showmigrations trades`.
 
 `make down` останавливает проект, сохраняя volumes. Для production применяется отдельный [runbook](operations.md): development Compose, reload и `runserver` не служат способом production-развёртывания.
 

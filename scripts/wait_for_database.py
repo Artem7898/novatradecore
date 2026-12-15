@@ -26,6 +26,7 @@ def main() -> None:
                 password=database["PASSWORD"],
                 host=database["HOST"],
                 port=database["PORT"],
+                **{k: v for k, v in database.get("OPTIONS", {}).items() if k in ("sslmode", "sslrootcert")},
                 connect_timeout=max(1, min(3, int(remaining))),
             ):
                 print("Database connection is ready.", flush=True)

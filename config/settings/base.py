@@ -2,12 +2,15 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any, cast
 
 import structlog
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+from trades.telemetry import redact
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
@@ -72,6 +75,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "trades.telemetry.TelemetryMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -79,6 +83,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if env_bool("NOVA_ACCESS_AUDIT", False):
+    MIDDLEWARE.insert(2, "trades.access_audit.ActionMiddleware")
 ROOT_URLCONF = "config.urls"
 TEMPLATES: list[dict[str, Any]] = [
     {
@@ -97,7 +103,7 @@ TEMPLATES: list[dict[str, Any]] = [
 ]
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
-DATABASES = {
+DATABASES: dict[str, dict[str, Any]] = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("DATABASE_NAME", "novatrade"),
@@ -111,7 +117,9 @@ DATABASES = {
         "CONN_HEALTH_CHECKS": True,
     }
 }
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "novatradecore"}}
+CACHES: dict[str, dict[str, Any]] = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "novatradecore"}
+}
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
@@ -127,11 +135,25 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
 structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
+        redact,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.JSONRenderer(),
     ],
     wrapper_class=structlog.make_filtering_bound_logger(20),
     context_class=dict,
-    logger_factory=structlog.PrintLoggerFactory(),
+    logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
 )
+
+NOVA_DEMO_DASHBOARD = env_bool("NOVA_DEMO_DASHBOARD", False)
+NOVA_DEMO_RPC = env_bool("NOVA_DEMO_RPC", False)
+NOVA_METRICS_TOKEN = os.getenv("NOVA_METRICS_TOKEN", "")
+
+# Durable notifications are opt-in. The HTTP writer never connects to the stream.
+NOVA_OUTBOX_ENABLED = env_bool("NOVA_OUTBOX_ENABLED", False)
+NOVA_OUTBOX_NAMESPACE = os.getenv("NOVA_OUTBOX_NAMESPACE", "novatrade")
+NOVA_OUTBOX_REDIS_URL = os.getenv("NOVA_OUTBOX_REDIS_URL") or os.getenv("REDIS_URL", "")
+NOVA_OUTBOX_CAPACITY = env_int("NOVA_OUTBOX_CAPACITY", 10_000)
+NOVA_OUTBOX_MAX_ATTEMPTS = env_int("NOVA_OUTBOX_MAX_ATTEMPTS", 5, maximum=32)
+NOVA_OUTBOX_ACK_SECONDS = env_int("NOVA_OUTBOX_ACK_SECONDS", 60, maximum=86400)
+NOVA_PG_INSERT = env_bool("NOVA_PG_INSERT", False)

@@ -1,0 +1,11 @@
+[
+  {
+    "version": "risk-v2.0.0",
+    "sha256": "72d4ac13bcb7c5dde4b023771a4461fceb869539de76fc51bd79e2d9448bee20",
+    "previous_sha256": null,
+    "changed_at_s": 1797364200,
+    "author": "novatradecore",
+    "reason": "Initial synthetic shadow thresholds for offline evaluation only. No business approval.",
+    "status": "shadow"
+  }
+]

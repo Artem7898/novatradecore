@@ -17,5 +17,9 @@ work
 *.log
 *.sqlite3
 node_modules
-tests
+tests/**
+!tests/fixtures/
+tests/fixtures/**
+!tests/fixtures/solana/
+!tests/fixtures/solana/*.json
 .github

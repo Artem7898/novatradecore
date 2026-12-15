@@ -4,6 +4,47 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Walkthrough and upgrades
+
+- Replace the old demo and three lessons with one [27-chapter video guide](docs/guide/README.md) with Russian and English narration, subtitles and a chapter index.
+- Add a [seven-request exercise](docs/trade-walkthrough.md) and a read-only local dashboard. Both use temporary databases.
+- Document [clean installation and migration from 0004 to 0009](docs/migration-check.md) on PostgreSQL 16, including row comparisons and runtime grants.
+
+### Test environment
+
+- Add an optional PostgreSQL insert path and document the failed 300 RPS gate. Include recorded accounting and risk comparisons, dashboard templates and public Solana examples in the package.
+### Operations and repeatability
+
+- Check generated inputs, rollback during lock contention and offline replay latency. Document proposed retention, access review, incident roles and evidence.
+### API and clients
+
+- Publish the OpenAPI contract and TypeScript sandbox. Add scoped, cursor-paginated v2 trade history.
+### Risk evaluation
+
+- Backtest versioned pre- and post-trade risk limits, FX, manual review and stop rules offline. Live v1 scoring is unchanged.
+### Access controls
+
+- Verify scoped API keys and RS256 access tokens, add optional TLS enforcement and file-backed credentials, and persist protected REST receipts with migration 0009. PyJWT with cryptography performs signature verification.
+
+### Delivery
+
+- Add opt-in transactional outbox and a Redis Streams worker in 0007. Track bounded retries of signed risk and conflict webhooks in 0008. Delivery is at least once.
+### Capacity and recovery
+
+- Add opt-in bounded psycopg pooling, a local HTTP workload, and separate recovery, canary and partition experiments. The 300/s target remains open.
+
+### Monitoring and audit
+
+- Add an aggregate dashboard, opt-in Solana rechecks, request correlation, trace spans, Prometheus rules, and a protected risk-decision journal in migration 0006.
+
+### Accounting
+
+- Add versioned long-only books, FIFO, LIFO, average cost, explicit FX and atomic balance reconciliation in migration 0005. The v1 trade endpoint has no automatic posting.
+
+### Solana
+
+- Add read-only mainnet finality checks and separate Jupiter v6 routes from Raydium, Meteora and Orca swap legs. Keep the offline WSOL/USDC interface and include a reason with every verification status.
+
 ### Security
 
 - Add a [security policy](SECURITY.md), a private reporting contact and a [dependency update procedure](docs/dependency-management.md).
@@ -21,8 +62,8 @@ This file records changes verified from the repository history. The project vers
 
 ### Documentation
 
-- Add a [bilingual training course](docs/training/README.md) in three sequential MP4 files with 29 chapters and a local VLC playlist.
-- Add a [92-second walkthrough](docs/demo/README.md) with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
+- Add a bilingual training course in three sequential MP4 files with 29 chapters and a local VLC playlist.
+- Add a 92-second walkthrough with English and Russian narration, captions and commands for local ingestion and offline Uniswap V2 replay.
 - Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.
 - Add a documentation index and guides for architecture, the data model, API contracts, configuration, local development, testing, deployment and dependency updates.
 - Expand the operations runbook and document the purpose and review requirements of existing dependency pull requests.

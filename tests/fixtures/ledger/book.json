@@ -1,0 +1,7 @@
+[
+ {"event_id":"deposit","asset":"SOL","kind":"DEPOSIT","quantity":"2","before":"0","after":"2","quote":"USD","fx_usd":"1","basis_usd":"100"},
+ {"event_id":"buy","asset":"SOL","kind":"BUY","quantity":"1","before":"2","after":"3","quote":"USDC","fx_usd":"0.98","gross_quote":"100","fee_quote":"1"},
+ {"event_id":"sell","asset":"SOL","kind":"SELL","quantity":"1","before":"3","after":"2","quote":"USDC","fx_usd":"0.98","gross_quote":"120","fee_quote":"1"},
+ {"event_id":"wrap","asset":"SOL","kind":"WRAP","quantity":"1","before":"2","after":"1","quote":"USD","fx_usd":"1","destination":"WSOL","destination_before":"0","destination_after":"1"},
+ {"event_id":"fund","asset":"SOL","kind":"FUNDING","quantity":"0","before":"1","after":"1","quote":"USD","fx_usd":"1","funding_quote":"-0.6"}
+]

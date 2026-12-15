@@ -14,6 +14,7 @@ RUN --mount=type=secret,id=proxy_ca --mount=type=secret,id=system_ca \
 COPY README.md README_EN.md manage.py ./
 COPY config ./config
 COPY trades ./trades
+COPY tests/fixtures/solana/ ./tests/fixtures/solana/
 RUN --mount=type=secret,id=proxy_ca --mount=type=secret,id=system_ca \
     if [ -f /run/secrets/system_ca ]; then export SSL_CERT_FILE=/run/secrets/system_ca; \
     elif [ -f /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca; fi; \
@@ -34,7 +35,7 @@ COPY --from=builder /app/trades /app/trades
 COPY scripts/wait_for_database.py /app/scripts/wait_for_database.py
 COPY scripts/check_health.py /app/scripts/check_health.py
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
-RUN chmod -R a+rX /app/config /app/trades /app/scripts && chmod a+r /app/manage.py
+RUN chmod -R a+rX /app/.venv/share/novatradecore /app/config /app/trades /app/scripts && chmod a+r /app/manage.py
 USER nova
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

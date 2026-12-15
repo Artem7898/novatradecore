@@ -10,12 +10,19 @@ with ZipFile(wheels[0]) as wheel:
     files = set(wheel.namelist())
 required = {
     "config/asgi.py",
+    "trades/templates/trades/dashboard.html",
+    "trades/templates/trades/lab.html",
+    "trades/templates/trades/replays.html",
+    "trades/solana_verify.py",
     "config/settings/production.py",
     "trades/models/trade.py",
     "trades/adapters/uniswap_v2.py",
     "trades/services/reconcile_dex.py",
     "trades/reconcile_dex.py",
 }
+for fixture in Path("tests/fixtures/solana").glob("*.json"):
+    if not any(name.endswith(f"/share/novatradecore/solana/{fixture.name}") for name in files):
+        raise SystemExit(f"Missing packaged example {fixture.name}")
 missing = required - files
 if missing:
     raise SystemExit(f"Wheel is missing application files: {sorted(missing)}")

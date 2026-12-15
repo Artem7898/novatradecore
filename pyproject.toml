@@ -9,9 +9,10 @@ dependencies = [
     "uvicorn[standard]>=0.35,<1",
     "pydantic>=2.12,<3",
     "python-dotenv>=1.1,<2",
-    "psycopg[binary]>=3.2.10,<4",
+    "psycopg[binary,pool]>=3.2.10,<4",
     "redis>=6.4,<9",
     "structlog>=25.4,<27",
+    "PyJWT[crypto]>=2.10.1,<3",
 ]
 
 [dependency-groups]
@@ -84,3 +85,9 @@ ignore = ["E501"]
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv", "build"]
+
+[tool.setuptools.package-data]
+trades = ["templates/trades/*.html"]
+
+[tool.setuptools.data-files]
+"share/novatradecore/solana" = ["tests/fixtures/solana/*.json"]

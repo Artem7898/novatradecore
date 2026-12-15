@@ -4,6 +4,8 @@ import json
 from typing import Literal, cast
 
 import structlog
+from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.core.exceptions import RequestDataTooBig
 from django.db import DatabaseError
 from django.http import HttpRequest, JsonResponse
@@ -13,9 +15,10 @@ from django.views.decorators.http import require_POST
 from pydantic import ValidationError
 
 from trades.api.dependencies import get_ingest_service
-from trades.api.security import authorize_ingest
+from trades.api.security import authorize_exchange, authorize_ingest
 from trades.schemas.requests import TradeSchemaIn
 from trades.schemas.responses import RiskAssessmentOut, TradeSchemaOut
+from trades.services.events import OutboxFull, record_conflict
 from trades.services.ingest_trade import TradeConflictError
 
 logger = structlog.get_logger(__name__)
@@ -34,10 +37,21 @@ async def ingest_trade(request: HttpRequest) -> JsonResponse:
     except (json.JSONDecodeError, UnicodeDecodeError, ValidationError, ValueError, RecursionError):
         return JsonResponse({"error": "Invalid trade payload"}, status=422)
 
+    denied = authorize_exchange(request, data.exchange_id)
+    if denied is not None:
+        return denied
+
     try:
         trade, created = await get_ingest_service().ingest(data)
-    except TradeConflictError:
+    except TradeConflictError as exc:
+        if settings.NOVA_OUTBOX_ENABLED:
+            try:
+                await sync_to_async(record_conflict, thread_sensitive=True)(exc.trade, data)
+            except DatabaseError:
+                return JsonResponse({"error": "Event queue unavailable"}, status=503, headers={"Retry-After": "1"})
         return JsonResponse({"error": "Event key conflicts with an existing trade"}, status=409)
+    except OutboxFull:
+        return JsonResponse({"error": "Event queue unavailable"}, status=503, headers={"Retry-After": "1"})
     except DatabaseError:
         logger.error("trade_storage_unavailable")
         return JsonResponse({"error": "Trade storage unavailable"}, status=503)

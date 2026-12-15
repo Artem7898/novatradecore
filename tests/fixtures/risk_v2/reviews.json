@@ -1,0 +1,9 @@
+[
+  {
+    "decision_sha256": "6793a7efd6bcff72f4dd781f2c72f75875d729909a5e969593b11234c54c6e41",
+    "action": "approve",
+    "reviewer": "demo-reviewer",
+    "ticket": "DEMO-1",
+    "reviewed_at_s": 1797364300
+  }
+]

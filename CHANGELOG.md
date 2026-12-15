@@ -4,6 +4,10 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Solana
+
+- Add read-only mainnet finality checks and separate Jupiter v6 routes from Raydium, Meteora and Orca swap legs. Keep the offline WSOL/USDC interface and include a reason with every verification status.
+
 ### Security
 
 - Add a [security policy](SECURITY.md), a private reporting contact and a [dependency update procedure](docs/dependency-management.md).

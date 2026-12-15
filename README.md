@@ -29,9 +29,17 @@ python -m trades.adapters.solana tests/fixtures/solana/transactions.json
 | Rejected transactions | 0 |
 | Chain verified | False |
 
-The current prototype uses synthetic reference data.
-Protocol-specific DEX verification and historical mainnet
-validation are planned development milestones.
+This example uses synthetic reference data. A separate, read-only
+[Solana verifier](docs/solana-verification.md) checks supported Jupiter v6 routes,
+Raydium CPMM/CLMM, Meteora DLMM and one Orca Whirlpool. Replay the recorded
+mainnet examples locally or use an explicit signature for a live RPC check.
+
+```bash
+python -m trades.solana_verify --file tests/fixtures/solana/jupiter_shared_accounts_route_v2.json
+```
+
+A saved response never establishes finality. Route totals and pool transfers
+describe different levels of the same transaction and must not be added together.
 
 [Solana Documentation](docs/solana-adapter.md) ·
 [Source Code](trades/adapters/solana.py) ·

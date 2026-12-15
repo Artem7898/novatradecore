@@ -1,5 +1,15 @@
 # NovaTradeCore
 
+## Проверка Solana
+
+[Сверка маршрутов Jupiter и обменов Raydium, Meteora и Orca](docs/solana-verification.md)
+работает с записанными транзакциями mainnet. Для проверки финальности нужен
+явный запрос к RPC. Старая сверка WSOL/USDC по балансам сохранена.
+
+```bash
+python -m trades.solana_verify --file tests/fixtures/solana/meteora_swap2.json
+```
+
 Сервис приёма нормализованных сделок и детерминированной оценки риска на Django 5.2 LTS, Python 3.12/3.13 и PostgreSQL. [English](README.md) · Русский.
 
 API проверяет сервисный Bearer-токен, ограничивает частоту запросов и валидирует денежные значения перед записью. Расчёты используют `Decimal`; числовые значения передаются в JSON строками. Приложение имеет ASGI-интерфейс, а транзакции Django ORM выполняются через `sync_to_async` в потоке. Брокер сообщений, WebSocket-алерты и автоматическая генерация TypeScript не реализованы.

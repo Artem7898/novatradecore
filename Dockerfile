@@ -35,7 +35,7 @@ COPY --from=builder /app/trades /app/trades
 COPY scripts/wait_for_database.py /app/scripts/wait_for_database.py
 COPY scripts/check_health.py /app/scripts/check_health.py
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
-RUN chmod -R a+rX /app/config /app/trades /app/scripts && chmod a+r /app/manage.py
+RUN chmod -R a+rX /app/.venv/share/novatradecore /app/config /app/trades /app/scripts && chmod a+r /app/manage.py
 USER nova
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

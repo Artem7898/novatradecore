@@ -16,11 +16,13 @@ main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.titl
 #details{margin-top:16px;overflow-wrap:anywhere}#details a,.link{color:#4843bc}.leg{margin-top:12px;padding:17px;border-radius:12px;background:#f6f8fc}.amounts{font-size:19px;letter-spacing:-.45px;font-weight:600;margin:10px 0}.code{font:12px/1.6 ui-monospace,monospace;color:var(--muted);word-break:break-all}.gutter{margin-top:18px}.caption{font-size:13px;line-height:1.6}.error{padding:12px;color:#943712;background:#fff0df;border-radius:8px;margin:12px 0}.hint{font-size:12px;padding:8px 0}footer{padding:19px 0;color:var(--muted);font-size:12px}[hidden]{display:none!important}
 @media(max-width:960px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.status{font-size:12px}.tabs{gap:15px}.card,.tiles>div{padding:18px}.title{margin-top:25px}}
 @media(max-width:730px){header .wrap{height:auto;flex-wrap:wrap;padding-top:17px}.tabs{order:3;width:100%;height:46px;gap:24px}.brand{font-size:18px}.brand svg{width:30px}.card,.tiles>div{padding:15px;border-radius:13px}.tiles{gap:10px}.tiles .val{font-size:25px}.toolbar{flex-wrap:wrap;gap:7px}.casegrid{grid-template-columns:1fr}#cases{display:flex;flex-wrap:wrap}#cases button{font-size:12px;background:#f6f7fa;padding:7px 9px}h1{font-size:26px}h2{font-size:16px}.title{gap:14px}.sym{grid-template-columns:1.5fr .9fr 1fr .75fr;font-size:12px}.status{font-size:11px}.seg button{padding:8px 7px;font-size:12px}.tiles .muted{font-size:13px}body{font-size:13px}.column em{font-size:10px}#plot{margin-left:36px;height:178px}}
+.ledger-row{display:grid;grid-template-columns:1.1fr 1fr 1.4fr 1fr;gap:6px;align-items:center}.ledger-row span:not(:first-child){text-align:right}.decision{display:grid;grid-template-columns:1fr 2fr 7fr;gap:12px;align-items:center}.blocked{color:#b2383f}.decision span{line-height:1.45}
+@media(max-width:730px){.tabs{gap:15px;font-size:12px;justify-content:space-between}.ledger-row{font-size:11px;gap:3px}.decision{grid-template-columns:1fr 2fr;gap:5px}.decision .caption{grid-column:1/-1}.card .seg button{font-size:11.5px}}
 </style></head>
 <body>
 <header><div class="wrap">
 <a class="brand" href="#overview"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M4 28V8L18 22V8L32 22" stroke="#ada7ff" stroke-width="5" stroke-linejoin="round"/><path d="M32 8V28L18 14V28L4 14" stroke="#74e2c2" stroke-width="4" stroke-linejoin="round"/></svg>NovaTradeCore</a>
-<nav class="tabs"><a href="#overview">Обзор</a><a href="#solana">Solana</a><a href="#service">Метрики</a></nav>
+<nav class="tabs"><a href="#overview">Обзор</a><a href="#solana">Solana</a>{% if demo %}<a href="#lab">Расчёты</a>{% endif %}<a href="#service">Метрики</a></nav>
 <span class="status"><i id="dot" class="dot"></i><span id="health">Проверка…</span></span></div></header>
 <main class="wrap">
 <div class="row title"><div><h1 id="heading">Обзор сделок</h1><p class="subtitle">{% if demo %}Тестовый стенд · {% endif %}<span id="updated">Загрузка…</span></p></div>
@@ -45,6 +47,7 @@ main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.titl
 <div class="casegrid"><div class="card"><h2>Примеры mainnet</h2><div id="cases"></div></div>
 <div class="card"><div class="row"><h2 id="caseName">Транзакция</h2><span id="badge" class="tag">Из файла</span></div><div id="details"></div>
 <div class="row gutter"><button class="primary" id="verify">Проверить через RPC</button><button id="reset">Показать из файла</button></div><p role="status" id="rpcMsg" class="caption gutter"></p></div></div></section>
+{% if demo %}{% include "trades/lab.html" %}{% endif %}
 <section id="service" hidden>{% if demo %}
 <div class="card" style="margin-bottom:18px">
 <div class="row"><h2>Нагрузочный тест</h2><span class="muted caption">15 декабря 2026 · 3 процесса · PostgreSQL и Redis</span></div>
@@ -62,6 +65,7 @@ main{padding-bottom:40px}.row{justify-content:space-between;flex-wrap:wrap}.titl
 "use strict";
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2});
 const names={overview:"Обзор сделок",solana:"Проверка Solana",service:"Метрики сервиса"};
+{% if demo %}names.lab="Учёт и риск";initializeExamples();{% endif %}
 let days=7,view='overview',list=[],chosen='',requestId=0,checking=false;
 function node(tag,txt,cls=''){const x=document.createElement(tag);x.textContent=txt;x.className=cls;return x}
 function quantity(raw,scale){let s=String(raw).padStart(scale+1,'0');return (scale?s.slice(0,-scale)+','+s.slice(-scale):s).replace(/(,\d*?)0+$/,'$1').replace(/,$/,'')}

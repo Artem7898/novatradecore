@@ -1,0 +1,59 @@
+<section id="lab" hidden>
+  <p class="subtitle">Сохранённые результаты двух независимых тестов на синтетических данных. Выбор режима меняет только этот отчёт.</p>
+  <div class="card gutter">
+    <div class="row">
+      <h2>Учёт позиции SOL</h2>
+      <div class="seg" id="method"><button data-key="FIFO">FIFO</button><button data-key="LIFO">LIFO</button><button data-key="AVERAGE">Средняя</button></div>
+    </div>
+    <p class="subtitle">Внесены 2 SOL с общей себестоимостью 100 USD. Ещё 1 SOL куплен за 100 USDC. Затем 1 SOL продан за 120 USDC. Курс USDC равен 0,98 USD. Комиссия за каждую сделку составляет 1 USDC.</p>
+    <div class="row gutter"><span>Реализованный результат с учётом комиссий и funding</span><strong class="val" id="pnl"></strong></div>
+    <div class="line ledger-row caption"><span>Движение</span><span>Остаток SOL</span><span>Стоимость остатка, USD</span><span>Итог, USD</span></div>
+    <div id="entries"></div>
+    <p class="caption gutter">После продажи 1 SOL переведён в WSOL с сохранением себестоимости. В таблице показан только остаток SOL. Последняя операция списывает 0,60 USD.</p>
+  </div>
+  <div class="card gutter">
+    <div class="row">
+      <h2>Проверка риска v2</h2>
+      <div class="seg" id="scenario"><button data-key="basic">Базовый</button><button data-key="review">С проверкой</button><button data-key="kill">Стоп</button></div>
+    </div>
+    <p class="subtitle">Пять событий проверены до и после исполнения. Пороговые значения учебные. Ордера не отправляются.</p>
+    <div id="verdicts"></div>
+  </div>
+  {% include "trades/replays.html" %}
+</section>
+<script>
+function initializeExamples(){
+ const reports=JSON.parse($('demo-report').textContent);
+ const movement={deposit:'Внесение',buy:'Покупка',sell:'Продажа',wrap:'В WSOL',fund:'Funding'};
+ const verdict={allow:'Допуск',review:'Проверка',block:'Блокировка',approved_shadow:'Согласовано в тесте'};
+ const reasons={manual_review:'ручная проверка',trades_60s:'частота за минуту',depeg_bps:'отклонение курса',notional_usd:'сумма сделки',daily_loss_usd:'дневной убыток',drawdown_bps:'просадка',kill_switch:'аварийная остановка'};
+ function bind(id,draw){
+   const group=$(id);
+   for(const b of group.children)b.onclick=()=>{
+    for(const sibling of group.children)sibling.setAttribute('aria-pressed',sibling===b);
+    draw(b.dataset.key)
+   };
+   group.firstElementChild.click()
+ }
+ bind('method',m=>{
+    const rows=reports.ledger[m];
+    $('entries').replaceChildren();
+    $('pnl').textContent=money(rows.at(-1).realized_usd)+' USD';
+    for(const x of rows){
+       const row=node('div','','line ledger-row');
+       row.append(node('strong',movement[x.event_id]),node('span',money(x.closing_quantity)),node('span',money(x.position_cost_usd)),node('span',money(x.realized_usd)));
+       $('entries').append(row)
+    }
+ });
+ bind('scenario',m=>{
+    $('verdicts').replaceChildren();
+    for(const x of reports.policies[m]){
+       const line=node('div','','line decision');
+       const why=keys=>keys.map(k=>reasons[k]||k).join(', ')||'без замечаний';
+       line.append(node('strong',x.id),node('span',verdict[x.verdict],x.verdict==='block'?'blocked':''),
+           node('span','До — '+why(x.pre)+'. После — '+why(x.post)+'.','caption'));
+       $('verdicts').append(line)
+    }
+ });
+}
+</script>

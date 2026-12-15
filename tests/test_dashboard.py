@@ -216,3 +216,15 @@ def test_last_hour_groups_pairs_of_minutes() -> None:
     assert len(result["series"]) == 30
     assert result["series"][0]["label"] == "01:38"
     assert result["series"][-1] == {"label": "02:36", "total": 2, "high_risk": 0}
+
+
+@pytest.mark.django_db
+@pytest.mark.postgresql
+def test_lab_snapshot_is_reproducible_and_rolls_back() -> None:
+    from scripts.demo_report import DESTINATION, render
+    from trades.models import LedgerBook
+
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL exact NUMERIC lab")
+    assert render() == DESTINATION.read_text(encoding="utf-8")
+    assert not LedgerBook.objects.exists()

@@ -11,6 +11,8 @@ with ZipFile(wheels[0]) as wheel:
 required = {
     "config/asgi.py",
     "trades/templates/trades/dashboard.html",
+    "trades/templates/trades/lab.html",
+    "trades/templates/trades/replays.html",
     "trades/solana_verify.py",
     "config/settings/production.py",
     "trades/models/trade.py",

@@ -90,3 +90,18 @@ Health paths освобождены от HTTPS redirect для внутренн�
 PostgreSQL-тестам нужна отдельная БД и роль с правом создания тестовой БД; Redis-тестам — выделенный тестовый Redis, не production namespace. Полные команды приведены в [разработке и проверках](development.md). Параметры benchmark (`--token-client`, нагрузка, SLO и выходные файлы) доступны через `uv run --frozen --group load python scripts/benchmark.py --help` и описаны в [runbook](operations.md#нагрузочные-измерения).
 
 Источники: [общие настройки](../config/settings/base.py), [development](../config/settings/development.py), [production](../config/settings/production.py), [test](../config/settings/test.py), [production Compose](../docker-compose.production.yml), [генератор `.env`](../scripts/init_env.py), [entrypoint](../entrypoint.sh).
+
+## Параметры новых компонентов
+
+Включайте дополнительные функции по отдельности после миграций 0005–0009. Базовый Compose явно передаёт только перечисленные в нём значения. Для остальных добавьте отдельные параметры окружения и read-only mounts в конфигурацию соответствующего процесса. Не передавайте секрет доставки всему веб-приложению.
+
+| Компонент | Настройка и безопасное исходное состояние |
+|---|---|
+| [Solana](solana-rpc.md) | SOLANA_RPC_URLS, SOLANA_RPC_TIMEOUT_SECONDS, SOLANA_RPC_ATTEMPTS. При воспроизведении файла сеть не нужна |
+| [Панель](dashboard.md) | NOVA_DEMO_DASHBOARD и NOVA_DEMO_RPC выключены. Первая снимает требование входа с анонимных читателей панели, вторая разрешает ограниченную проверку через RPC |
+| [Метрики](slo.md) | Отдельный NOVA_METRICS_TOKEN для внутреннего сборщика |
+| [Нагрузка](capacity.md) | DATABASE_POOL_ENABLED и NOVA_PG_INSERT выключены. Бюджет соединений рассчитывается на каждый процесс |
+| [Очередь](events.md) | NOVA_OUTBOX_ENABLED выключен. Включайте вместе с worker и мониторингом backlog |
+| [Push](webhooks.md) | Отдельная периодическая команда по умолчанию показывает количество кандидатов. Только процесс доставки получает URL и секрет |
+| [Доступ](identity.md) | NOVA_ACCESS_POLICY в legacy полностью отсутствует. NOVA_ACCESS_AUDIT и NOVA_REQUIRE_TLS выключены. Внешний IdP, монтирование сертификатов и защищённые подключения настраиваются отдельно |
+| [Анализ риска](risk-v2.md) | Путь к версии правил передаётся явно через CLI. В торговой логике v2 отключён |

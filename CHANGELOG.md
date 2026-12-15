@@ -3,6 +3,9 @@
 This file records changes verified from the repository history. The project version is `2.0.0` in `pyproject.toml`; dated maintenance entries below do not imply a new package version, Git tag or published GitHub Release. Dates refer to merges into `master`, except for the initial repository snapshot.
 
 ## Unreleased
+### Test environment
+
+- Add an optional PostgreSQL insert path and document the failed 300 RPS gate. Include recorded accounting and risk comparisons, dashboard templates and public Solana examples in the package.
 ### Operations and repeatability
 
 - Check generated inputs, rollback during lock contention and offline replay latency. Document proposed retention, access review, incident roles and evidence.

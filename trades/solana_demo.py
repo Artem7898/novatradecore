@@ -17,9 +17,8 @@ from trades import solana_verify, telemetry
 from trades.adapters.solana import as_object, reject_constant, unique_fields
 from trades.dashboard import allowed
 
-_DIRECTORY = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "solana"
-if not _DIRECTORY.is_dir():
-    _DIRECTORY = Path(sys.prefix) / "share" / "novatradecore" / "solana"
+_SOURCE_EXAMPLES = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "solana"
+_DIRECTORY = _SOURCE_EXAMPLES if _SOURCE_EXAMPLES.is_dir() else Path(sys.prefix) / "share" / "novatradecore" / "solana"
 _NAMES = (
     "orca_swap",
     "orca_swap_v2",

@@ -18,7 +18,7 @@ accounts, customer names or credentials.
 
 ## Select a window
 
-Call `/dashboard/data/?days=7` to retrieve JSON. The sole optional parameter
+Call `/dashboard/data/?days=7` to retrieve JSON. One optional parameter
 is `days`. Missing parameters default to seven days. The database filter
 uses the recorded trade creation time and includes both the start of the
 first bucket and the instant in `as_of`. Timestamps after that instant are
@@ -67,3 +67,7 @@ currency separation, symbol ranking, telemetry and the one-query aggregation.
 ## Последний час
 
 Параметр `?minutes=60` группирует сделки по 30 двухминутным интервалам UTC, включая незавершённый. Значения очереди и задержки без наблюдений обозначены прочерком. В демонстрационном режиме вкладка метрик отдельно показывает [исторический нагрузочный тест](capacity.md).
+
+## Расчёты в режиме демонстрации
+
+Вкладка показывается при NOVA_DEMO_DASHBOARD=true. Переключатели показывают встроенные результаты на учебных данных. Для воспроизведения используйте `uv run --frozen pytest tests/test_dashboard.py -k lab_snapshot` с тестовой PostgreSQL. Для пересборки на отдельной лабораторной PostgreSQL после миграций выполните `DJANGO_SETTINGS_MODULE=config.settings.production uv run --frozen python -m scripts.demo_report` с настройками стенда. Команда использует dry-run учётного слоя и теневой анализ риска. Страница не принимает произвольные данные и не изменяет позиции или правила.

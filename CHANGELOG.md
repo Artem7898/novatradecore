@@ -3,6 +3,9 @@
 This file records changes verified from the repository history. The project version is `2.0.0` in `pyproject.toml`; dated maintenance entries below do not imply a new package version, Git tag or published GitHub Release. Dates refer to merges into `master`, except for the initial repository snapshot.
 
 ## Unreleased
+### API and clients
+
+- Publish the OpenAPI contract and TypeScript sandbox. Add scoped, cursor-paginated v2 trade history.
 ### Risk evaluation
 
 - Backtest versioned pre- and post-trade risk limits, FX, manual review and stop rules offline. Live v1 scoring is unchanged.

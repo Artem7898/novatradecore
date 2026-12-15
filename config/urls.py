@@ -9,6 +9,7 @@ from django.views.generic import RedirectView
 
 from config.health import live, ready
 from config.metrics import metrics
+from trades.api.v2 import list_trades
 from trades.dashboard import dashboard, data
 from trades.solana_demo import examples
 
@@ -22,6 +23,7 @@ urlpatterns = [
     path("health/ready/", ready, name="health_ready"),
     path("admin/", admin.site.urls),
     path("api/v1/trades/", include("trades.api.v1")),
+    path("api/v2/trades/", list_trades, name="list_trades"),
 ]
 
 if settings.DEBUG:

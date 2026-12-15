@@ -88,3 +88,6 @@ exclude_dirs = ["tests", ".venv", "build"]
 
 [tool.setuptools.package-data]
 trades = ["templates/trades/*.html"]
+
+[tool.setuptools.data-files]
+"share/novatradecore/solana" = ["tests/fixtures/solana/*.json"]

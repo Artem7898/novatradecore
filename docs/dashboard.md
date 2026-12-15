@@ -63,3 +63,7 @@ methods return 405.
 Run the view tests with `python -m pytest tests/test_dashboard.py --no-cov`.
 They check access for different roles, UTC boundaries, missing intervals,
 currency separation, symbol ranking, telemetry and the one-query aggregation.
+
+## Последний час
+
+Параметр `?minutes=60` группирует сделки по 30 двухминутным интервалам UTC, включая незавершённый. Значения очереди и задержки без наблюдений обозначены прочерком. В демонстрационном режиме вкладка метрик отдельно показывает [исторический нагрузочный тест](capacity.md).

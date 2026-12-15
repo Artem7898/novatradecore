@@ -14,6 +14,7 @@ RUN --mount=type=secret,id=proxy_ca --mount=type=secret,id=system_ca \
 COPY README.md README_EN.md manage.py ./
 COPY config ./config
 COPY trades ./trades
+COPY tests/fixtures/solana/ ./tests/fixtures/solana/
 RUN --mount=type=secret,id=proxy_ca --mount=type=secret,id=system_ca \
     if [ -f /run/secrets/system_ca ]; then export SSL_CERT_FILE=/run/secrets/system_ca; \
     elif [ -f /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca; fi; \

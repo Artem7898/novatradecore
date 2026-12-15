@@ -203,3 +203,16 @@ def test_real_snapshot_has_numeric_values_and_fixed_point_turnover() -> None:
     assert {"requests", "p95_ms"} <= payload["metrics"].keys()
     assert all(type(v) in (int, float) for v in payload["metrics"].values())
     assert payload["turnover"] == [{"currency": "USD", "amount": "1000"}, {"currency": "USDC", "amount": "0.000000001"}]
+
+
+@pytest.mark.django_db
+@override_settings(NOVA_DEMO_DASHBOARD=True)
+def test_last_hour_groups_pairs_of_minutes() -> None:
+    _trade("start", _NOW.replace(minute=36, second=0) - timedelta(minutes=58))
+    _trade("middle", _NOW - timedelta(minutes=1))
+    _trade("end", _NOW)
+    result = _payload(_request("?minutes=60"))
+    assert result["minutes"] == 60 and result["total"] == 3
+    assert len(result["series"]) == 30
+    assert result["series"][0]["label"] == "01:38"
+    assert result["series"][-1] == {"label": "02:36", "total": 2, "high_risk": 0}

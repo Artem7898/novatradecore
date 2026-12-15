@@ -1,6 +1,7 @@
 """Replay the dashboard's saved Solana examples and optionally recheck one via RPC."""
 
 import json
+import sys
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -17,6 +18,8 @@ from trades.adapters.solana import as_object, reject_constant, unique_fields
 from trades.dashboard import allowed
 
 _DIRECTORY = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "solana"
+if not _DIRECTORY.is_dir():
+    _DIRECTORY = Path(sys.prefix) / "share" / "novatradecore" / "solana"
 _NAMES = (
     "orca_swap",
     "orca_swap_v2",

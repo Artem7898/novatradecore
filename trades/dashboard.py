@@ -9,7 +9,7 @@ from typing import TypedDict, cast
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
 from django.db.models import Count, Q, Sum
-from django.db.models.functions import TruncDay, TruncHour
+from django.db.models.functions import TruncDay, TruncHour, TruncMinute
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -45,15 +45,17 @@ def allowed(request: HttpRequest) -> bool:
 def _days(request: HttpRequest) -> int | None:
     if not request.GET:
         return 7
+    if len(request.GET) == 1 and request.GET.getlist("minutes") == ["60"]:
+        return 0
     days = request.GET.getlist("days")
     if len(request.GET) != 1 or len(days) != 1 or days[0] not in {"1", "7", "30"}:
         return None
     return int(days[0])
 
 
-def _groups(start: datetime, end: datetime, hourly: bool) -> Iterator[_Group]:
+def _groups(start: datetime, end: datetime, hourly: bool, *, minutes: bool = False) -> Iterator[_Group]:
     # One grouped query keeps every chart on the same database snapshot.
-    truncate = TruncHour if hourly else TruncDay
+    truncate = TruncMinute if minutes else (TruncHour if hourly else TruncDay)
     rows = (
         Trade.objects.filter(created_at__gte=start, created_at__lte=end)
         .order_by()
@@ -80,6 +82,11 @@ def _summary(days: int, now: datetime) -> dict[str, object]:
     count = 24 if hourly else days
     step = timedelta(hours=1) if hourly else timedelta(days=1)
     current = now.replace(hour=now.hour if hourly else 0, minute=0, second=0, microsecond=0)
+    minutes = days == 0
+    if minutes:
+        count = 30
+        step = timedelta(minutes=2)
+        current = now.replace(minute=now.minute // 2 * 2, second=0, microsecond=0)
     first = current - step * (count - 1)
     buckets = [first + step * i for i in range(count)]
     totals: Counter[datetime] = Counter()
@@ -91,8 +98,10 @@ def _summary(days: int, now: datetime) -> dict[str, object]:
     with localcontext() as ctx:
         # The stored product has up to 40 digits. Allow room for accumulation.
         ctx.prec = 64
-        for row in _groups(first, now, hourly):
+        for row in _groups(first, now, hourly, minutes=minutes):
             bucket, symbol, currency = row["bucket"], row["symbol"], row["quote_currency"]
+            if minutes:
+                bucket = bucket.replace(minute=bucket.minute // 2 * 2)
             buys += row["buys"]
             totals[bucket] += row["total"]
             risks[bucket] += row["high_risk"]
@@ -101,7 +110,7 @@ def _summary(days: int, now: datetime) -> dict[str, object]:
             turnover[currency] = turnover.get(currency, Decimal(0)) + row["turnover"]
     total = totals.total()
     return {
-        "days": days,
+        **({"minutes": 60} if minutes else {"days": days}),
         "as_of": now.isoformat().replace("+00:00", "Z"),
         "total": total,
         "buys": buys,
@@ -110,7 +119,7 @@ def _summary(days: int, now: datetime) -> dict[str, object]:
         "turnover": [{"currency": code, "amount": _amount(turnover[code])} for code in sorted(turnover)],
         "series": [
             {
-                "label": bucket.strftime("%H:00" if hourly else "%d.%m"),
+                "label": bucket.strftime("%H:%M" if hourly or minutes else "%d.%m"),
                 "total": totals[bucket],
                 "high_risk": risks[bucket],
             }

@@ -77,6 +77,8 @@ jobs:
         run: uv run --frozen python manage.py makemigrations --check --dry-run
       - name: Test with PostgreSQL and measure coverage
         run: uv run --frozen pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Check deterministic replay performance
+        run: uv run --frozen python -m scripts.benchmark_replay --rounds 50 --max-p95-ms 60
       - name: Build and inspect wheel
         run: |
           uv build --wheel --out-dir dist

@@ -4,6 +4,10 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Security
+
+- Raise the minimum and locked Django version to 5.2.20 on the 5.2 LTS branch. Keep hash checks and all dependency groups in the audit.
+
 ### Documentation
 
 - Make `README.md` the complete English overview and retain the Russian overview as `README_RU.md`. Keep `README_EN.md` as a compatibility link.

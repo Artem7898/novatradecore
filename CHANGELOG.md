@@ -4,6 +4,12 @@ This file records changes verified from the repository history. The project vers
 
 ## Unreleased
 
+### Paper orders and venue controls
+
+- Add an isolated [paper session](docs/paper-controls.md) with idempotent limit orders, partial fills, two-phase replacements and a versioned event log. [Migration 0010](docs/paper-migration.md) adds three tables. Existing trade ingestion, history and inventory paths are unchanged.
+- Add market and FX checks, approved limit hierarchies, position and cash reservations, risk scenarios, a paper venue, signing interfaces and local rollout controls.
+- Add reconciliation and trade review, quote archiving and [read-only Solana and Ethereum checks](docs/finality-controls.md) with per-event rechecks. No live order routing, transfers or regulatory filing.
+
 ### Walkthrough and upgrades
 
 - Replace the old demo and three lessons with one [27-chapter video guide](docs/guide/README.md) with Russian and English narration, subtitles and a chapter index.

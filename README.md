@@ -49,6 +49,15 @@ A service for normalized trade ingestion and deterministic risk assessment using
 
 The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. Optional [Redis Streams delivery](docs/events.md) supports [HTTPS webhooks](docs/webhooks.md). See [API v2 and TypeScript SDK](docs/api-v2.md) for trade history and [access policies](docs/identity.md) for permissions.
 
+## Paper trading and risk controls
+
+Run the [paper session](docs/paper-controls.md) with a fresh in-memory database. It simulates SOL/USDC orders, lost acknowledgements, partial fills, cancellation and replacement. The report contains the journal, order states, inventory and execution benchmarks. It cannot move funds or place live orders. [Migration 0010](docs/paper-migration.md) adds three tables to installations using a persistent database.
+
+```bash
+uv sync --frozen
+uv run --frozen python -m scripts.paper_session
+```
+
 ## Record a trade and check a Solana swap
 
 [Download the video guide](docs/guide/novatradecore-guide.mp4?raw=true) · **07:14** · [27 chapters and captions](docs/guide/README.md) · [Trade requests and responses](docs/trade-walkthrough.md)
@@ -65,7 +74,7 @@ uv run --frozen python -m scripts.trade_walkthrough
 uv run --frozen python -m scripts.dashboard_walkthrough
 ```
 
-Open <http://127.0.0.1:8042/dashboard/> and look for two buys, one sell and one high-risk record. Ctrl+C stops the viewer. Each script uses its own temporary database. The RPC demo at **04:14** runs on a separate server. See the [PostgreSQL migration check](docs/migration-check.md) before upgrading your own instance.
+Open <http://127.0.0.1:8042/dashboard/> and look for two buys, one sell and one high-risk record. Ctrl+C stops the viewer. Each script uses its own temporary database. The RPC demo at **04:14** runs on a separate server. See the [PostgreSQL migration check](docs/paper-migration.md) before upgrading your own instance.
 
 ## Development setup
 

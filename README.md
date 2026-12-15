@@ -133,6 +133,7 @@ The detailed documentation is in Russian and describes the implemented behavior:
 | [Configuration](docs/configuration.md) | Environment variables, settings, credentials and security controls |
 | [Development and testing](docs/development.md) | Frozen environments, checks, integration tests and CI |
 | [Operations](docs/operations.md) | Deployment, migrations, backups, health and load measurements |
+| [Security policy](SECURITY.md) | Supported versions and private reporting |
 | [Dependencies and pull requests](docs/dependency-management.md) | Update policy and review of the open dependency PRs |
 | [Modernization](docs/modernization.md) | Completed changes, infrastructure actions and decisions after measurements |
 | [Changelog](CHANGELOG.md) | Recorded changes and client-facing compatibility notes |

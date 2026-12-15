@@ -1,5 +1,42 @@
 # NovaTradeCore
 
+## Solana Transaction Reconciliation
+
+NovaTradeCore includes an MIT-licensed offline Solana
+transaction processing prototype for WSOL/USDC.
+
+### Features
+
+- Saved Solana RPC getTransaction response processing
+- WSOL/USDC token balance analysis
+- Exact rational price calculations
+- Duplicate and conflicting transaction detection
+- Versioned transaction account resolution
+- 38 automated test cases
+
+### Quick Start
+
+```bash
+python -m trades.adapters.solana tests/fixtures/solana/transactions.json
+```
+
+### Expected Results
+
+| Metric | Result |
+|---|---:|
+| Processed transactions | 4 |
+| Duplicates | 0 |
+| Rejected transactions | 0 |
+| Chain verified | False |
+
+The current prototype uses synthetic reference data.
+Protocol-specific DEX verification and historical mainnet
+validation are planned development milestones.
+
+[Solana Documentation](docs/solana-adapter.md) ·
+[Source Code](trades/adapters/solana.py) ·
+[Automated Tests](tests/test_solana_adapter.py)
+
 A service for normalized trade ingestion and deterministic risk assessment using Django 5.2 LTS, Python 3.12/3.13 and PostgreSQL. English · [Русский](README_RU.md).
 
 The API authenticates service Bearer tokens, limits requests and validates monetary input before persistence. Calculations use `Decimal`; decimal JSON values are strings. The application exposes ASGI, while Django ORM transactions run through a thread-sensitive `sync_to_async` boundary. A message broker, WebSocket alerts and automatic TypeScript generation are not implemented.

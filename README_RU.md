@@ -141,4 +141,6 @@ uv run --frozen pip-audit --disable-pip --no-deps --require-hashes -r /tmp/novat
 
 ## Лицензия
 
-**Proprietary — все права защищены.** Автор: Артем Алимпиев, [ORCID](https://orcid.org/0009-0007-6740-7242). Использование и распространение требуют разрешения правообладателя.
+NovaTradeCore распространяется по [лицензии MIT](LICENSE).
+
+© 2026 Артем Алимпиев ([ORCID](https://orcid.org/0009-0007-6740-7242)).

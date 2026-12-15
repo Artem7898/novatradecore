@@ -141,4 +141,6 @@ Supported Python versions are **3.12 and 3.13** (`>=3.12,<3.14`). Runtime depend
 
 ## License
 
-**Proprietary — all rights reserved.** Author: Artem Alimpiev, [ORCID](https://orcid.org/0009-0007-6740-7242). Use and redistribution require the rights holder's authorization.
+NovaTradeCore is licensed under the [MIT License](LICENSE).
+
+Copyright © 2026 Artem Alimpiev ([ORCID](https://orcid.org/0009-0007-6740-7242)).

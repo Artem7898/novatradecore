@@ -1,0 +1,26 @@
+{
+  "start": "2026-12-29T00:13:43.466213+00:00",
+  "schema": "0011_fill_processing",
+  "versions": {
+    "pg": "16.15",
+    "redis": "v=7.4.11",
+    "node": "v24.22.3",
+    "python": "3.12.14",
+    "django": "5.2.20"
+  },
+  "seconds": 60,
+  "scheduled_per_second": 5,
+  "elapsed_s": 59.872,
+  "drain_s": 0.937,
+  "created": 300,
+  "replays": 15,
+  "joined": 300,
+  "post_breaches": 297,
+  "realized_usd": "120.000000000000000000",
+  "closing_units": "0",
+  "latency_ms": {
+    "p50": 34.0,
+    "p95": 73.21,
+    "p99": 120.51
+  }
+}

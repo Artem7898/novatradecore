@@ -25,6 +25,15 @@ class FinalityError(ValueError):
         self.commitment = commitment
 
 
+class MissingStatusError(ValueError):
+    """Preserve the RPC error code and whether a null status came from an up-to-date node."""
+
+    def __init__(self, *, recheck: bool, current: bool) -> None:
+        super().__init__("reorg_detected" if recheck else "rpc_unavailable")
+        self.recheck = recheck
+        self.current = current
+
+
 class _Unavailable(Exception):
     """A transport, protocol or historical-data error. Retry the whole observation."""
 
@@ -111,10 +120,11 @@ def _status(result: object, expected_slot: int | None, *, recheck: bool) -> int:
         raise _Unavailable
     value = cast(list[object], values)[0]
     if value is None:
-        # Missing from the first provider's history is not proof of a fork.
-        if recheck:
-            raise ValueError("reorg_detected")
-        raise _Unavailable
+        try:
+            tip = _slot(_object(data.get("context")).get("slot"))
+        except _Unavailable:
+            raise MissingStatusError(recheck=recheck, current=False) from None
+        raise MissingStatusError(recheck=recheck, current=expected_slot is not None and tip >= expected_slot)
     status = _object(value)
     observed_slot = _slot(status.get("slot"))
     if expected_slot is not None and observed_slot != expected_slot:
@@ -183,6 +193,10 @@ def fetch_finalized(signature: str, *, expected_slot: int | None = None) -> dict
             if transaction is None:
                 raise _Unavailable
             return transaction
+        except MissingStatusError as exc:
+            # A first-read absence is retryable. Preserve a contradiction after a finalized read.
+            if exc.recheck or attempt + 1 == attempts:
+                raise
         except _Unavailable:
             continue
     raise ValueError("rpc_unavailable")

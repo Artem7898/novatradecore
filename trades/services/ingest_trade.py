@@ -7,10 +7,12 @@ from django.conf import settings
 from django.db import close_old_connections, connection, transaction
 
 from trades.domain.money import calculate_notional
-from trades.models import RiskDecision, Trade
+from trades.models import FillRecord, RiskDecision, Trade
+from trades.schemas.fills import AccountedTrade, FillPolicy
 from trades.schemas.requests import TradeSchemaIn
 from trades.services.claim import claim
 from trades.services.events import enqueue
+from trades.services.fills import InvalidFill, matches_fill, process_fill
 from trades.services.risk_engine import RiskEngineService
 from trades.telemetry import correlation_id, span
 
@@ -30,6 +32,9 @@ class IngestTradeService:
     @transaction.atomic(savepoint=False)
     def persist(self, data: TradeSchemaIn) -> tuple[Trade, bool]:
         """Claim the unique event before assessment, sharing any outer batch transaction."""
+        policy: FillPolicy | None = settings.NOVA_FILL_POLICY
+        if isinstance(data, AccountedTrade) and (policy is None or data.exchange_id not in policy.exchanges):
+            raise InvalidFill
         if settings.NOVA_PG_INSERT and connection.vendor == "postgresql":
             trade, created = claim(data)
         else:
@@ -52,6 +57,15 @@ class IngestTradeService:
             data.quantity,
         ):
             raise TradeConflictError(trade)
+        if isinstance(data, AccountedTrade) and policy is not None:
+            if created:
+                process_fill(trade, data, policy)
+            elif not matches_fill(trade, data, policy.exchanges[data.exchange_id]):
+                raise TradeConflictError(trade)
+        elif policy is not None and data.exchange_id in policy.exchanges:
+            # Permit exact replays of legacy trades, but never skip an opted-in posting.
+            if created or FillRecord.objects.filter(trade=trade).exists():
+                raise InvalidFill
         if created:
             with span("risk"):
                 self._record_decision(data, trade)

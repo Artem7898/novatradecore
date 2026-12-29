@@ -14,12 +14,15 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from pydantic import ValidationError
 
+from trades.adapters.solana import unique_fields
 from trades.api.dependencies import get_ingest_service
-from trades.api.security import authorize_exchange, authorize_ingest, authorize_ingest_sync
+from trades.api.security import authorize_exchange, authorize_ingest, authorize_ingest_sync, current_access
 from trades.models import Trade
+from trades.schemas.fills import AccountedTrade, FillPolicy
 from trades.schemas.requests import TradeSchemaIn
 from trades.schemas.responses import RiskAssessmentOut, TradeSchemaOut
 from trades.services.events import OutboxFull, record_conflict
+from trades.services.fills import InvalidFill
 from trades.services.ingest_trade import TradeConflictError
 
 logger = structlog.get_logger(__name__)
@@ -27,7 +30,13 @@ logger = structlog.get_logger(__name__)
 
 def _parse(request: HttpRequest) -> TradeSchemaIn | JsonResponse:
     try:
-        data = TradeSchemaIn.model_validate(json.loads(request.body))
+        policy: FillPolicy | None = settings.NOVA_FILL_POLICY
+        if policy is None:
+            data = TradeSchemaIn.model_validate(json.loads(request.body))
+        else:
+            raw = json.loads(request.body, object_pairs_hook=unique_fields)
+            schema = AccountedTrade if isinstance(raw, dict) and "fill" in raw else TradeSchemaIn
+            data = schema.model_validate(raw)
     except RequestDataTooBig:
         return JsonResponse({"error": "Request body too large"}, status=413)
     except (json.JSONDecodeError, UnicodeDecodeError, ValidationError, ValueError, RecursionError):
@@ -37,6 +46,10 @@ def _parse(request: HttpRequest) -> TradeSchemaIn | JsonResponse:
     if denied is not None:
         return denied
 
+    if policy is not None and (route := policy.exchanges.get(data.exchange_id)):
+        access = current_access(request)
+        if access is None or access.tenant != route.tenant:
+            return JsonResponse({"error": "Forbidden"}, status=403)
     return data
 
 
@@ -51,6 +64,8 @@ async def ingest_trade(request: HttpRequest) -> JsonResponse:
         return data
     try:
         trade, created = await get_ingest_service().ingest(data)
+    except InvalidFill:
+        return JsonResponse({"error": "Invalid trade payload"}, status=422)
     except TradeConflictError as exc:
         if settings.NOVA_OUTBOX_ENABLED:
             return await sync_to_async(_conflict, thread_sensitive=True)(exc.trade, data)
@@ -72,6 +87,8 @@ def ingest_sync(request: HttpRequest) -> JsonResponse:
         return data
     try:
         trade, created = get_ingest_service().persist(data)
+    except InvalidFill:
+        return JsonResponse({"error": "Invalid trade payload"}, status=422)
     except TradeConflictError as exc:
         return _conflict(exc.trade, data)
     except DatabaseError as exc:

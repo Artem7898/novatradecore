@@ -1,4 +1,4 @@
-"""Explicit, ordered, long-only books. No automatic posting from the v1 feed."""
+"""Explicit, ordered, long-only books. Used by reconciliation and opt-in trade ingestion."""
 
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from typing import Any, cast
@@ -6,7 +6,7 @@ from typing import Any, cast
 from django.db import transaction
 
 from trades.domain.lots import Lot, Method, acquire, consume, value
-from trades.models import LedgerBook, LedgerEntry, Position, PositionLot
+from trades.models import LedgerBook, LedgerEntry, Position, PositionLot, ShadowState
 from trades.schemas.ledger import Movement
 from trades.telemetry import balance_mismatch
 
@@ -123,13 +123,17 @@ def _apply(book: LedgerBook, m: Movement) -> dict[str, Any]:
 
 
 @transaction.atomic
-def post(account: str, method: Method, movements: list[Movement]) -> list[dict[str, Any]]:
+def post(
+    account: str, method: Method, movements: list[Movement], *, from_ingestion: bool = False
+) -> list[dict[str, Any]]:
     """An ordered atomic batch. Replayed keys never change a book's positions."""
     if not account or len(account) > 100 or method not in ("FIFO", "LIFO", "AVERAGE") or not 1 <= len(movements) <= 500:
         raise ValueError("invalid_book_or_batch")
     book, _ = LedgerBook.objects.select_for_update().get_or_create(account=account, defaults={"method": method})
     if book.method != method or book.version != 1:
         raise ValueError("book_policy_mismatch")
+    if not from_ingestion and ShadowState.objects.filter(book=book).exists():
+        raise ValueError("book_managed_by_ingestion")
     entries = LedgerEntry.objects.filter(book=book)
     last = entries.order_by("-sequence").first()
     seq = 0 if last is None else last.sequence

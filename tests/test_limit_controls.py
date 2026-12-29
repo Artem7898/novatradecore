@@ -110,6 +110,30 @@ def test_available_inventory_is_consumed_only_once() -> None:
     assert d.allowed and d.total_locate == 0
 
 
+def test_instrument_locates_are_a_snapshot_and_do_not_fall_back_to_scalar() -> None:
+    schedule = {"ABC": Decimal(2), "XYZ": Decimal(1)}
+    funds = replace(_F, locate_by_instrument=schedule)
+    schedule["XYZ"] = Decimal(3)
+    assert pretrade(_SELL, mark=_MARK, funds=funds, rules=(_R,)).allowed
+    for symbol in ("XYZ", "UNLISTED"):
+        sell = replace(_SELL, scope=replace(_S, instrument=symbol))
+        assert pretrade(sell, mark=_MARK, funds=funds, rules=(_R,)).reasons == ("short_locate",)
+    assert pretrade(_SELL, mark=_MARK, funds=_F, rules=(_R,)).allowed
+    no_shorts = replace(_F, locate_by_instrument={})
+    assert not pretrade(_SELL, mark=_MARK, funds=no_shorts, rules=(_R,)).allowed
+    inventory = (Holding(_S, "owner", Decimal(2), _MARK),)
+    assert pretrade(_SELL, mark=_MARK, funds=no_shorts, rules=(_R,), holdings=inventory).allowed
+
+
+@pytest.mark.parametrize(
+    "schedule",
+    [{"": Decimal(1)}, {"ABC ": Decimal(1)}, {"ABC": Decimal(-1)}, {"XYZ": Decimal("NaN")}, {"XYZ": 2}, []],
+)
+def test_invalid_instrument_locates_are_rejected(schedule: object) -> None:
+    with pytest.raises(ValueError):
+        replace(_F, locate_by_instrument=cast(dict[str, Decimal], schedule))
+
+
 @given(inventory=st.integers(-10, 10), reserved=st.integers(1, 12), qty=st.integers(1, 12))
 def test_locate_conservation(inventory: int, reserved: int, qty: int) -> None:
     d = pretrade(

@@ -1,9 +1,10 @@
 """Atomic enqueue, replay safety, consumer failures and real Redis Streams delivery."""
 
+import json
 import os
 from io import StringIO
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from uuid import uuid4
 
 import pytest
@@ -14,6 +15,7 @@ from django.test import AsyncClient, override_settings
 from django.utils import timezone
 from redis.exceptions import ConnectionError as BrokerError
 
+from trades.management.commands import event_worker
 from trades.models import EventNotification, OutboxEvent, RiskDecision, Trade
 from trades.schemas.requests import TradeSchemaIn
 from trades.services.bulk_ingestor import BulkIngestorService
@@ -45,6 +47,79 @@ def test_feature_disabled_and_worker_guard(trade_payload: dict[str, str]) -> Non
             call_command("event_worker", "--once")
     assert not OutboxEvent.objects.exists()
     assert Trade.objects.count() == RiskDecision.objects.count() == 1
+
+
+@pytest.mark.parametrize("limit", [0, 501])
+def test_worker_rejects_bad_limit_before_opening_a_stream(limit: int) -> None:
+    with patch.object(event_worker, "broker") as factory, pytest.raises(CommandError, match="--limit"):
+        call_command("event_worker", "--once", "--limit", str(limit))
+    factory.assert_not_called()
+
+
+def test_worker_reports_missing_dead_letter_and_invalid_broker() -> None:
+    with pytest.raises(CommandError, match="No matching dead letter"):
+        call_command("event_worker", "--replay", str(uuid4()))
+    with override_settings(NOVA_OUTBOX_REDIS_URL=""), pytest.raises(CommandError, match="Invalid event broker"):
+        call_command("event_worker", "--once")
+
+
+def test_worker_once_delivers_and_closes_stream(trade_payload: dict[str, str]) -> None:
+    row = seed(trade_payload)
+    stream = Mock()
+    stream.execute_command.side_effect = [
+        "1-0",  # XADD
+        "OK",  # XGROUP CREATE
+        ["0-0", []],  # XAUTOCLAIM
+        [[stream_key(), [("1-0", {"event_id": str(row.event_id)})]]],
+        1,  # XACK
+        1,  # XDEL
+    ]
+    out = StringIO()
+    with patch.object(event_worker, "broker", return_value=stream):
+        call_command("event_worker", "--once", "--limit", "1", stdout=out)
+    assert json.loads(out.getvalue()) == {"processed": 1, "acknowledged": 1, "backlog": 0, "dead": 0}
+    assert EventNotification.objects.get().event_id == row.event_id
+    assert stream.execute_command.call_args_list[-2:] == [
+        call("XACK", stream_key(), "inbox", "1-0"),
+        call("XDEL", stream_key(), "1-0"),
+    ]
+    stream.close.assert_called_once_with()
+
+
+def test_worker_once_surfaces_outage_without_leaking_details() -> None:
+    stream = Mock()
+    stream.execute_command.side_effect = BrokerError("internal detail")
+    with (
+        patch.object(event_worker, "broker", return_value=stream),
+        pytest.raises(CommandError, match="^Event store or broker unavailable$"),
+    ):
+        call_command("event_worker", "--once")
+    stream.close.assert_called_once_with()
+
+
+def test_worker_retries_after_outage_and_sleeps_only_when_idle() -> None:
+    stream = Mock()
+    errors = StringIO()
+    steps = [
+        OperationalError("internal detail"),
+        {"processed": 1, "acknowledged": 0},
+        {"processed": 0, "acknowledged": 1},
+        {"processed": 0, "acknowledged": 0},
+        KeyboardInterrupt(),
+    ]
+    with (
+        patch.object(event_worker, "broker", return_value=stream),
+        patch.object(event_worker, "pump", side_effect=steps) as deliver,
+        patch.object(event_worker.time, "sleep") as sleep,
+        patch.object(event_worker, "close_old_connections") as cleanup,
+        pytest.raises(KeyboardInterrupt),
+    ):
+        call_command("event_worker", "--limit", "500", stderr=errors)
+    assert deliver.call_args_list == [call(stream, 500)] * len(steps)
+    assert sleep.call_args_list == [call(2), call(1)]
+    assert errors.getvalue().strip() == "event_worker_unavailable"
+    assert cleanup.call_count == len(steps) + 1
+    stream.close.assert_called_once_with()
 
 
 def test_outbox_failure_rolls_back_trade_and_risk(trade_payload: dict[str, str]) -> None:

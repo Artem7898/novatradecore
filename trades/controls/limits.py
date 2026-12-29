@@ -2,10 +2,11 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from decimal import ROUND_CEILING, ROUND_HALF_EVEN, Context, Decimal, localcontext
 from hashlib import sha256
-from typing import Literal
+from types import MappingProxyType
+from typing import Literal, cast
 
 from pydantic import TypeAdapter
 
@@ -87,14 +88,25 @@ class Holding:
         _number(self.mark, positive=True)
 
 
+def _locates(value: object) -> Mapping[str, Decimal]:
+    if not isinstance(value, Mapping):
+        raise ValueError("invalid_locate_schedule")
+    locates = dict(cast(Mapping[str, Decimal], value))
+    for symbol, quantity in locates.items():
+        _key(symbol)
+        _number(quantity)
+    return MappingProxyType(locates)
+
+
 @dataclass(frozen=True)
 class Funds:
     """Budgets after settled positions, before any open-order reservations."""
 
     buying_power: Decimal
     margin_available: Decimal
-    locate_qty: Decimal
+    locate_qty: Decimal = _ZERO
     margin_bps: int = 10_000
+    locate_by_instrument: Mapping[str, Decimal] | None = field(default=None, hash=False)
 
     def __post_init__(self) -> None:
         # A settled fee can retain all scales of price * quantity * multiplier * FX * bps / 10000.
@@ -102,6 +114,14 @@ class Funds:
         _number(self.margin_available, places=94)
         _number(self.locate_qty)
         _limit(self.margin_bps, 100_000)
+        if self.locate_by_instrument is not None:
+            object.__setattr__(self, "locate_by_instrument", _locates(self.locate_by_instrument))
+
+    def locate_for(self, instrument: str) -> Decimal:
+        """An explicit schedule replaces the legacy scalar even for unlisted instruments."""
+        if self.locate_by_instrument is None:
+            return self.locate_qty
+        return self.locate_by_instrument.get(instrument, _ZERO)
 
 
 @dataclass(frozen=True)
@@ -249,7 +269,7 @@ def pretrade(
             reasons.append("buying_power")
         if total_margin > funds.margin_available:
             reasons.append("margin")
-        if required > funds.locate_qty:
+        if required > funds.locate_for(symbol):
             reasons.append("short_locate")
         return Decision(
             not reasons,

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "NovaTradeCore Trade API",
-    "version": "2.0.0"
+    "version": "2.1.0"
   },
   "security": [
     {
@@ -357,6 +357,10 @@
             "type": "string",
             "pattern": "^\\S+$",
             "maxLength": 100
+          },
+          "fill": {
+            "$ref": "#/components/schemas/FillContext",
+            "description": "Required for new fills on exchanges enrolled in NOVA_FILL_POLICY_FILE. Omit for standard ingestion."
           }
         },
         "additionalProperties": false
@@ -547,6 +551,70 @@
             "type": "string"
           }
         }
+      },
+      "FillContext": {
+        "type": "object",
+        "required": [
+          "timestamp_s",
+          "fx_timestamp_s",
+          "fx_source",
+          "fx_usd",
+          "equity_before_usd",
+          "equity_after_usd",
+          "before",
+          "after",
+          "fee_quote"
+        ],
+        "properties": {
+          "timestamp_s": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMaximum": 253402300800
+          },
+          "fx_timestamp_s": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMaximum": 253402300800
+          },
+          "fx_source": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$"
+          },
+          "fx_usd": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})(\\.[0-9]{1,18})?$",
+            "not": {
+              "pattern": "^0(\\.0+)?$"
+            }
+          },
+          "equity_before_usd": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})(\\.[0-9]{1,18})?$",
+            "not": {
+              "pattern": "^0(\\.0+)?$"
+            }
+          },
+          "equity_after_usd": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})(\\.[0-9]{1,18})?$",
+            "not": {
+              "pattern": "^0(\\.0+)?$"
+            }
+          },
+          "before": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})(\\.[0-9]{1,18})?$"
+          },
+          "after": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})(\\.[0-9]{1,18})?$"
+          },
+          "fee_quote": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})(\\.[0-9]{1,18})?$"
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

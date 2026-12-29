@@ -69,11 +69,39 @@ def test_profiles_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         ["--pool-max", "65"],
         ["--concurrency", "0"],
         ["--concurrency", "1"],
+        ["--soak-minutes", "-1"],
+        ["--soak-minutes", "61"],
     ],
 )
 def test_bounds_before_launch(args: list[str]) -> None:
     with pytest.raises(lab.LabError):
         lab.parse(["--output", "out.json", *args])
+
+
+def test_soak_runs_after_peak_on_the_same_stack_with_separate_checks() -> None:
+    plan = lab.parse(["--output", "soak.json", "--extended", "--soak-minutes", "2"])[1]
+    assert plan.stages()[-4:] == [
+        ("headroom", 310, 30),
+        ("soak_01", 100, 60),
+        ("soak_02", 100, 60),
+        ("recovery", 30, 5),
+    ]
+    assert lab.Plan(soak_minutes=60).stages()[-2] == ("soak_60", 100, 60)
+    out = StringIO()
+    runs = {
+        name: dict(lab.validate_report(report(rate, seconds), rate, seconds, 3), consistent=True)
+        for name, rate, seconds in plan.stages()
+    }
+    assert lab.snapshot(out, plan, {}, runs, True)
+    results = json.loads(out.getvalue())
+    assert results["conditions"]["soak_minutes"] == 2
+    assert results["schema"] == lab.MIGRATIONS[-1]
+    assert results["peak_summary"]["total"] == 36300
+    runs["soak_01"]["p99"] = 500
+    assert not lab.snapshot(out, plan, {}, runs, True)
+    assert json.loads(out.getvalue())["failed_stages"] == ["soak_01"]
+    del runs["soak_01"]
+    assert not lab.snapshot(out, plan, {}, runs, True)
 
 
 def test_generated_settings_exclude_external_endpoints_and_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -207,7 +235,8 @@ def test_no_overwrite_and_no_credential_diagnostics(tmp_path: Path, capsys: pyte
     assert "private-credential" not in capsys.readouterr().err
 
 
-def test_provision_uses_stdin_and_separate_credentials() -> None:
+@pytest.mark.parametrize("wrong_schema", [False, True])
+def test_provision_uses_stdin_and_separate_credentials(wrong_schema: bool) -> None:
     name = "nt_capacity_" + "0" * 16
     with (
         patch.object(
@@ -220,8 +249,13 @@ def test_provision_uses_stdin_and_separate_credentials() -> None:
         ExitStack() as stack,
     ):
         conn = connection.return_value.__enter__.return_value
-        conn.execute.return_value.fetchone.side_effect = [(name, 10, "0010_paper_orders"), (0,)]
+        migrations = ["0001_other", *lab.MIGRATIONS[1:]] if wrong_schema else lab.MIGRATIONS
+        conn.execute.return_value.fetchone.side_effect = [(name, migrations), (0,)]
         conn.info.server_version = 160015
+        if wrong_schema:
+            with pytest.raises(lab.LabError, match="Unexpected database or schema"):
+                lab.provision(stack, lab.Plan())
+            return
         app, versions = lab.provision(stack, lab.Plan())
     assert versions["pg"] == "16.15"
     assert app["DATABASE_USER"] == name + "_app" and app["DATABASE_PASSWORD"] == "b" * 64

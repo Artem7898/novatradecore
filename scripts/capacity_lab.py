@@ -2,6 +2,7 @@
 
 Use an unused --output path. A completed measurement can have passed=false.
 --extended adds the 60-second repeat at 300/s and a 30-second run at 310/s.
+--soak-minutes N adds N one-minute windows at 100/s before recovery.
 No existing database, Redis, web server, secrets file or Docker context is used.
 """
 
@@ -29,6 +30,7 @@ from uuid import UUID
 import psycopg
 
 ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = sorted(path.stem for path in (ROOT / "trades/migrations").glob("[0-9][0-9][0-9][0-9]_*.py"))
 HOST = "127.0.0.1"
 DOCKER = ("docker", "--host=unix:///var/run/docker.sock")
 SERVER = """import socket, sys, uvicorn
@@ -56,6 +58,7 @@ class Plan:
     extended: bool = False
     pool_max: int = 8
     concurrency: int = 64
+    soak_minutes: int = 0
 
     def __post_init__(self) -> None:
         require(self.ports and len(set(self.ports)) == len(self.ports), "Supply unique lab ports")
@@ -64,11 +67,14 @@ class Plan:
         require(1 <= self.pool_max <= 64, "Pool size must be 1–64")
         # Uvicorn counts the readiness connection itself against the concurrency limit.
         require(2 <= self.concurrency <= 256, "Concurrency must be 2–256")
+        require(type(self.soak_minutes) is int and 0 <= self.soak_minutes <= 60, "Soak duration must be 0–60 minutes")
 
     def stages(self) -> list[tuple[str, int, int]]:
         phases = [("warmup", 30, 2), ("normal", 100, 12), ("peak", 300, 30)]
         if self.extended:
             phases.extend([("repeat", 300, 60), ("headroom", 310, 30)])
+        # Keep the workers, connection pools, Redis and database alive between windows.
+        phases.extend((f"soak_{minute:02d}", 100, 60) for minute in range(1, self.soak_minutes + 1))
         return [*phases, ("recovery", 30, 5)]
 
 
@@ -79,6 +85,7 @@ def parse(argv: list[str] | None) -> tuple[Path, Plan]:
         "--baseline", action="store_true", help="Use zero ingestion workers and the original Redis counter"
     )
     parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--soak-minutes", type=int, default=0, help="0–60 one-minute windows at 100 requests/s")
     parser.add_argument("--workers", type=int, help="NOVA_INGEST_WORKERS (default 4)")
     parser.add_argument(
         "--redis-counter", action=argparse.BooleanOptionalAction, help="NOVA_REDIS_COUNTER (default true)"
@@ -98,7 +105,9 @@ def parse(argv: list[str] | None) -> tuple[Path, Plan]:
         raw = os.getenv("NOVA_REDIS_COUNTER", "true").strip().lower()
         require(raw in ("true", "false"), "Invalid NOVA_REDIS_COUNTER")
         counter = raw == "true"
-    return args.output, Plan(tuple(args.ports), workers, counter, args.extended, args.pool_max, args.concurrency)
+    return args.output, Plan(
+        tuple(args.ports), workers, counter, args.extended, args.pool_max, args.concurrency, args.soak_minutes
+    )
 
 
 def call(args: list[str], *, stdin: str | None = None, env: dict[str, str] | None = None) -> str:
@@ -254,9 +263,10 @@ def provision(stack: ExitStack, plan: Plan) -> tuple[dict[str, str], dict[str, s
     call([sys.executable, "manage.py", "migrate", "--noinput"], env=release)
     with connect(app) as conn:
         migration = conn.execute(
-            "SELECT current_database(),count(*),max(name) FROM django_migrations WHERE app='trades'"
+            """SELECT current_database(), array_agg(name ORDER BY name COLLATE "C")
+               FROM django_migrations WHERE app='trades'"""
         ).fetchone()
-        require(migration == (name, 10, "0010_paper_orders"), "Unexpected database or schema")
+        require(MIGRATIONS and migration == (name, MIGRATIONS), "Unexpected database or schema")
         require(conn.execute("SELECT count(*) FROM trades_trade").fetchone() == (0,), "Expected an empty trade table")
         pg_version = conn.info.server_version
     versions = dict(
@@ -419,7 +429,7 @@ def snapshot(out: TextIO, plan: Plan, versions: dict[str, str], runs: dict[str, 
         if not r["consistent"]
         or r["success"] != r["total"]
         or (r["rate"] >= 300 and not r["passed"])
-        or (name in ("normal", "recovery") and (r["p95"] >= 250 or r["p99"] >= 500))
+        or (name != "warmup" and (r["p95"] >= 250 or r["p99"] >= 500))
     ]
     passed = complete and set(runs) == {name for name, _, _ in plan.stages()} and not failed_stages
     elapsed = sum(r["elapsed"] for r in peaks)
@@ -443,7 +453,7 @@ def snapshot(out: TextIO, plan: Plan, versions: dict[str, str], runs: dict[str, 
         passed=passed,
         failed_stages=failed_stages,
         versions=versions,
-        schema="0010_paper_orders",
+        schema=MIGRATIONS[-1],
         conditions=conditions,
         runs=runs,
         peak_summary=dict(

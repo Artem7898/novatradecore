@@ -33,7 +33,7 @@ def _absent(value: object) -> bool:
     return value is None
 
 
-_Unsigned = Annotated[
+UnsignedAmount = Annotated[
     Decimal,
     BeforeValidator(_money, json_schema_input_type=Annotated[str, Field(pattern=rf"^{_UNSIGNED}$")]),
     PlainSerializer(_serialize, return_type=str, when_used="json"),
@@ -54,18 +54,18 @@ class Movement(BaseModel):
     event_id: str = Field(min_length=1, max_length=128, pattern=r"^[!-~]+$")
     asset: _Code
     kind: Literal["BUY", "SELL", "DEPOSIT", "WITHDRAW", "WRAP", "UNWRAP", "FUNDING", "FEE"]
-    quantity: _Unsigned
-    before: _Unsigned
-    after: _Unsigned
+    quantity: UnsignedAmount
+    before: UnsignedAmount
+    after: UnsignedAmount
     quote: _Code
-    fx_usd: _Unsigned
-    gross_quote: _Unsigned = _ZERO
-    fee_quote: _Unsigned = _ZERO
+    fx_usd: UnsignedAmount
+    gross_quote: UnsignedAmount = _ZERO
+    fee_quote: UnsignedAmount = _ZERO
     funding_quote: _Signed = _ZERO
-    basis_usd: _Unsigned = _ZERO
+    basis_usd: UnsignedAmount = _ZERO
     destination: _Code | None = Field(default=None, exclude_if=_absent)
-    destination_before: _Unsigned | None = Field(default=None, exclude_if=_absent)
-    destination_after: _Unsigned | None = Field(default=None, exclude_if=_absent)
+    destination_before: UnsignedAmount | None = Field(default=None, exclude_if=_absent)
+    destination_after: UnsignedAmount | None = Field(default=None, exclude_if=_absent)
 
     @model_validator(mode="after")
     def check_movement(self) -> Self:

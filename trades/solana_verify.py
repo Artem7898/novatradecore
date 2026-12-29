@@ -10,7 +10,7 @@ from typing import Any
 from trades.adapters import jupiter, meteora, orca, raydium
 from trades.adapters.solana import as_array, as_object, reject_constant, unique_fields
 from trades.adapters.solana_instructions import instructions
-from trades.adapters.solana_rpc import FinalityError, fetch_finalized
+from trades.adapters.solana_rpc import FinalityError, MissingStatusError, fetch_finalized
 
 _ADAPTERS = {key: module.decode for module in (jupiter, meteora, orca, raydium) for key in module.PROGRAMS}
 
@@ -74,17 +74,19 @@ def verify(signature: str, *, expected_slot: int | None = None, record_to: Path 
     """Only accept bytes returned by the configured mainnet client, never a supplied result."""
     try:
         tx = fetch_finalized(signature, expected_slot=expected_slot)
-    except FinalityError as exc:
-        return {
+    except ValueError as exc:
+        failure: dict[str, Any] = {
             "chain_verified": False,
             "reason": str(exc),
-            "commitment": exc.commitment,
             "swaps": [],
             "routes": [],
             "excluded": [],
         }
-    except ValueError as exc:
-        return {"chain_verified": False, "reason": str(exc), "swaps": [], "routes": [], "excluded": []}
+        if isinstance(exc, FinalityError):
+            failure["commitment"] = exc.commitment
+        elif isinstance(exc, MissingStatusError):
+            failure["missing_status_current"] = exc.current
+        return failure
     if record_to is not None:
         with record_to.open("x", encoding="utf-8") as dest:
             json.dump(tx, dest, ensure_ascii=False, indent=2, allow_nan=False)

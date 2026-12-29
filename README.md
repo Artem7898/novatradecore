@@ -76,6 +76,10 @@ uv run --frozen python -m scripts.dashboard_walkthrough
 
 Open <http://127.0.0.1:8042/dashboard/> and look for two buys, one sell and one high-risk record. Ctrl+C stops the viewer. Each script uses its own temporary database. The RPC demo at **04:14** runs on a separate server. See the [PostgreSQL migration check](docs/paper-migration.md) before upgrading your own instance.
 
+## Accounted fills in 2.1.0
+
+[Opt in per exchange](docs/fill-processing.md) to post a fill to a dedicated ledger and record a shadow Risk Engine v2 decision in the same transaction. Apply migration 0011 first. Standard v1 requests and responses remain unchanged when the feature is off.
+
 ## Development setup
 
 Install Docker with Compose v2, `make` and Python 3.12+. Local checks also require [uv](https://docs.astral.sh/uv/); CI uses version 0.12.23.

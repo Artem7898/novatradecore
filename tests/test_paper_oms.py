@@ -8,7 +8,7 @@ import pytest
 from django.db import IntegrityError, connection, connections, transaction
 
 from trades.controls.journal import decode, fold, read_events, verify
-from trades.controls.market import Quote
+from trades.controls.market import Quote, ReferenceData
 from trades.controls.sandbox import EXAMPLE, START, sandbox
 from trades.controls.venue import VenueError
 from trades.models import PaperBook, PaperEvent, PaperOrder, Trade
@@ -122,6 +122,41 @@ def test_risk_rechecks_limits_and_existing_reservations(desk):
     desk.create(request("s", side="SELL"))
     desk.submit("s")
     assert desk.fill("s", "f2", quantity=D(2), price=D(151)).state == "filled"
+
+
+def test_short_locates_are_per_owner_and_canonical_instrument(desk):
+    policy = desk.policy
+    sol = policy.instruments.resolve("paper", "SOLUSDC")
+    other = replace(sol, symbol="ABC/USDC", venue_symbol="ABCUSDC", multiplier=D(2))
+    source = policy.quotes["paper", sol.symbol]
+    feed = replace(source, market=replace(source.market, symbol=other.symbol))
+    funds = replace(policy.capital[EXAMPLE.owner], locate_by_instrument={sol.symbol: D(2), other.symbol: D(1)})
+    policy = replace(
+        policy,
+        instruments=ReferenceData([sol, other]),
+        capital={EXAMPLE.owner: funds, "second": replace(funds, locate_by_instrument={sol.symbol: D(1)})},
+        quotes={**policy.quotes, ("paper", other.symbol): feed},
+    )
+    desk = replace(desk, policy=policy)
+    desk.create(request("sol", side="SELL"))
+    desk.submit("sol")
+    desk.fill("sol", "f1", quantity=D("0.5"), price=D(150))
+    with pytest.raises(ValueError, match="short_locate"):
+        desk.create(request("over", side="SELL", quantity=D("0.1")))
+    desk.create(request("second", side="SELL", owner="second", quantity=D(1)))
+    with pytest.raises(ValueError, match="short_locate"):
+        desk.create(request("other-owner", side="SELL", owner="second", venue_symbol="ABCUSDC", quantity=D("0.1")))
+    with pytest.raises(ValueError, match="short_locate"):
+        desk.create(request("too-many", side="SELL", venue_symbol="ABCUSDC", quantity=D("0.6")))
+    desk.create(request("abc", side="SELL", venue_symbol="ABCUSDC", quantity=D("0.5")))
+    restricted = replace(policy, capital={EXAMPLE.owner: replace(funds, locate_by_instrument={sol.symbol: D(2)})})
+    with pytest.raises(ValueError, match="short_locate"):
+        replace(desk, policy=restricted).submit("abc")
+    assert desk.venue.lookup("abc") is None
+    desk.cancel("sol")
+    with pytest.raises(ValueError, match="short_locate"):
+        desk.create(request("still-short", side="SELL", quantity=D("1.6")))
+    assert desk.create(request("remaining", side="SELL", quantity=D("1.5"))).state == "created"
 
 
 def test_gate_before_dispatch(desk):

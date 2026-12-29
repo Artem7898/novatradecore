@@ -108,7 +108,7 @@ class Policy:
             available = Funds(
                 max(Decimal(0), cash),
                 max(Decimal(0), margin),
-                max(Decimal(0), caps.locate_qty + min(Decimal(0), net)),
+                max(Decimal(0), caps.locate_for(t.symbol) + min(Decimal(0), net)),
                 caps.margin_bps,
             )
             result = pretrade(

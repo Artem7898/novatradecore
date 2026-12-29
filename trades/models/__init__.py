@@ -2,6 +2,8 @@ from .action import AccessRecord as AccessRecord
 from .audit import RiskDecision as RiskDecision
 from .events import EventNotification as EventNotification
 from .events import OutboxEvent as OutboxEvent
+from .fills import FillRecord as FillRecord
+from .fills import ShadowState as ShadowState
 from .hooks import WebhookDelivery as WebhookDelivery
 from .ledger import LedgerBook as LedgerBook
 from .ledger import LedgerEntry as LedgerEntry

@@ -3,6 +3,7 @@
 import json
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -136,6 +137,87 @@ def test_solana_disappeared_vs_lag(rpc: Script, slot: int, reason: str) -> None:
     assert current.rollback == (slot == SLOT)
 
 
+def test_solana_first_absence_can_recover_on_retry(rpc: Script, monkeypatch: pytest.MonkeyPatch) -> None:
+    rpc.replies = SOL + [MAINNET_GENESIS_HASH, {"context": {"slot": SLOT}, "value": [None]}] + SOL
+    initial = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    monkeypatch.setenv("SOLANA_RPC_ATTEMPTS", "2")
+    with patch("trades.adapters.solana_rpc.time.sleep"):
+        assert observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=initial) == initial
+    assert not rpc.replies
+
+
+@pytest.mark.parametrize(
+    "changes,reason",
+    [
+        ({"excluded": None}, "not_verified"),
+        ({"routes": [{"outer": 2, "inner": 2}] * 2}, "ambiguous_event"),
+        ({"signature": "other"}, "not_verified"),
+        ({"slot": True}, "invalid_slot"),
+    ],
+)
+def test_solana_inconsistent_report_cannot_prove_disappearance(
+    rpc: Script, changes: dict[str, object], reason: str
+) -> None:
+    rpc.replies = SOL.copy()
+    initial = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    report = dict(signature=SIGNATURE, slot=SLOT, chain_verified=True, commitment="finalized", routes=[], swaps=[])
+    with patch("trades.solana_verify.verify", return_value={**report, **changes}):
+        result = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=initial)
+    assert result.reason == reason and result.revoked and not result.rollback and not result.chain_verified
+    assert result.fingerprint == initial.fingerprint
+
+
+@pytest.mark.parametrize("missing", ["one", "all", "status"])
+def test_solana_disappearance_preserves_the_original_pin_until_recovery(rpc: Script, missing: str) -> None:
+    changed = deepcopy(TX)
+    if missing == "one":
+        # Replace the Jupiter instruction with an unrelated program. The pool still decodes.
+        changed["meta"]["innerInstructions"][1]["instructions"][2]["programIdIndex"] = 0
+    elif missing == "all":
+        changed["meta"]["innerInstructions"] = []
+    after = {"context": {"slot": SLOT}, "value": [None]} if missing == "status" else SOL_STATUS
+    rpc.replies = SOL + [MAINNET_GENESIS_HASH, SOL_STATUS, changed, after, TimeoutError()] + SOL
+    initial = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    absent = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=initial)
+    assert absent.reason == "disappeared" and absent.rollback and absent.revoked and not absent.chain_verified
+    unknown = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=absent)
+    assert unknown.reason == "rpc_unavailable" and unknown.rollback and unknown.revoked
+    for result in [absent, unknown]:
+        assert result.height == SLOT and result.fingerprint == initial.fingerprint
+    assert observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=unknown) == initial
+    assert not rpc.replies
+
+
+def test_missing_offline_instruction_does_not_revoke_an_unconfirmed_pin(rpc: Script) -> None:
+    missing = {**TX, "meta": {**TX["meta"], "innerInstructions": []}}
+    rpc.replies = [MAINNET_GENESIS_HASH, SOL_STATUS, missing, SOL_STATUS] * 2
+    offline = replay_solana(TX, scope="pool", outer=2, inner=3)
+    first = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3)
+    assert first.reason == "unsupported_program" and not first.rollback
+    absent = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3, previous=offline)
+    assert absent.reason == "disappeared" and absent.fingerprint == offline.fingerprint
+    assert not absent.rollback and not absent.revoked and not absent.chain_verified
+
+
+@pytest.mark.parametrize("context", [{}, {"slot": SLOT - 1}, {"slot": True}])
+def test_missing_status_from_lagging_or_malformed_recheck_is_inconclusive(rpc: Script, context: object) -> None:
+    rpc.replies = SOL + SOL[:3] + [{"context": context, "value": [None]}]
+    previous = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    latest = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=previous)
+    assert latest.reason == "rpc_unavailable" and latest.revoked and not latest.chain_verified and not latest.rollback
+
+
+@pytest.mark.parametrize("data,reason", [("1", "not_verified"), ("0", "invalid_instruction_data")])
+def test_decoder_errors_do_not_prove_solana_disappearance(rpc: Script, data: str, reason: str) -> None:
+    changed = deepcopy(TX)
+    changed["meta"]["innerInstructions"][1]["instructions"][2]["data"] = data
+    rpc.replies = SOL + [MAINNET_GENESIS_HASH, SOL_STATUS, changed, SOL_STATUS]
+    previous = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    latest = observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=previous)
+    assert latest.reason == reason
+    assert latest.revoked and not latest.rollback and not latest.chain_verified
+
+
 def test_evm_read_only_depth_boundary_and_decrease(rpc: Script) -> None:
     rpc.replies = evm_replies(11) + evm_replies() + evm_replies(1)
     pending = observe_evm(HASH, log_index=4, previous=replay_evm(LOG))
@@ -221,12 +303,21 @@ def test_fail_closed_input_and_endpoint(rpc: Script, monkeypatch: pytest.MonkeyP
     assert not rpc.methods
 
 
-@pytest.mark.parametrize("fallback", [TimeoutError(), "another-network"])
-def test_solana_unavailable_does_not_prove_rollback(rpc: Script, fallback: object) -> None:
-    rpc.replies = SOL + [TimeoutError(), fallback]
+@pytest.mark.parametrize(
+    "failure",
+    [
+        [TimeoutError()],
+        [MAINNET_GENESIS_HASH, SOL_STATUS, None, SOL_STATUS],
+        [MAINNET_GENESIS_HASH, {"context": {"slot": SLOT}, "value": [None]}, TimeoutError()],
+        [MAINNET_GENESIS_HASH, {"context": {"slot": SLOT}, "value": [None]}, "another-network"],
+    ],
+)
+def test_solana_unavailable_does_not_prove_rollback(rpc: Script, failure: list[object]) -> None:
+    rpc.replies = SOL + failure
     previous = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3)
     unknown = observe_solana(SIGNATURE, scope="pool", outer=2, inner=3, previous=previous)
     assert unknown.reason == "rpc_unavailable" and unknown.revoked and not unknown.rollback
+    assert not rpc.replies
 
 
 def test_evm_first_absence_and_race_are_distinct(rpc: Script) -> None:

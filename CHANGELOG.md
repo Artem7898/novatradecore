@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.1
+
+### Security
+
+- Require sqlparse 0.6.1 or newer to address CVE-2026-112307 in the v2.1.0 distribution. The lockfile fix from #38 now also applies to wheel installations.
+- Include the updated uv 0.14.0 Docker build stage from #37.
+
+### Upgrade and operations
+
+- Pause ledger writers and apply migration 0012. It backfills [paired debit and credit entries](docs/double-entry.md) from historical movements and protects posted data in PostgreSQL. Run `manage.py trial_balance --account ACCOUNT` before resuming. Keep existing v1 clients and opt-in fill routing.
+- Compare committed [v1 and shadow v2 decisions](docs/risk-v2.md) in Prometheus and with `manage.py compare_risk`. Risk v2 stays advisory.
+- Support opt-in [independent Solana observations](docs/finality-controls.md) across distinct RPC hosts. Contradictory sources cannot establish a rollback.
+- Reserve Uvicorn connection headroom in the optional capacity profile and count queue rejections. See [overload measurements and remaining limits](docs/ingest-overload.md) and the [24–72 hour test procedure](docs/ingest-soak.md).
+- Exercise [automatic PostgreSQL failover](docs/automatic-failover.md) and [Redis recovery](docs/redis-recovery.md) in disposable local environments.
+- Publish packages and checksums from CI-verified master tags using [GitHub Actions](docs/release.md).
+
 ## 2.1.0
 
 ### Execution controls and accounting

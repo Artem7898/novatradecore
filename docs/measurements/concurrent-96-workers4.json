@@ -1,0 +1,332 @@
+{
+  "complete": true,
+  "passed": false,
+  "failed_stages": [
+    "normal",
+    "peak",
+    "normal.companion",
+    "peak.companion"
+  ],
+  "versions": {
+    "pg": "16.15",
+    "redis": "v=7.4.11",
+    "node": "v24.22.3",
+    "python": "3.12.14",
+    "django": "5.2.20"
+  },
+  "schema": "0012_double_entry",
+  "conditions": {
+    "ports": [
+      9406,
+      9407,
+      9408
+    ],
+    "workers": 4,
+    "redis_counter": true,
+    "extended": false,
+    "pool_max": 8,
+    "concurrency": 96,
+    "soak_minutes": 0,
+    "companion": true,
+    "burst_size": 1,
+    "host": "127.0.0.1",
+    "server": "asgi",
+    "pg_insert": true,
+    "access_audit": false,
+    "outbox": false,
+    "ingest_limit": 200000,
+    "pool_waiting": 16,
+    "pool_timeout": 2,
+    "tls": false,
+    "cpumax": "400000 100000"
+  },
+  "runs": {
+    "warmup": {
+      "total": 60,
+      "dispatched": 60,
+      "success": 60,
+      "inside_window": 60,
+      "max_in_flight": 3,
+      "dispatch_p99_ms": 45,
+      "p50": 17,
+      "p95": 47,
+      "p99": 94,
+      "run": "a7ed38d6-1aac-49f8-a357-13dc8e3011fa",
+      "started": "2026-12-29T00:44:56.561Z",
+      "elapsed": 2,
+      "codes": {
+        "201": 60
+      },
+      "passed": false,
+      "successful_rps": 30,
+      "error_rate": 0,
+      "rate": 30,
+      "seconds": 2,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 0,
+      "late_successes": 0,
+      "inside_window_rps": 30.0,
+      "tail_only_shortfall": false,
+      "burst": 1,
+      "rows": {
+        "trade": 60,
+        "decision": 60
+      },
+      "consistent": true,
+      "companion": {
+        "total": 60,
+        "dispatched": 60,
+        "success": 60,
+        "inside_window": 60,
+        "max_in_flight": 3,
+        "dispatch_p99_ms": 61,
+        "p50": 14,
+        "p95": 48,
+        "p99": 99,
+        "run": "df40e6b2-cb98-49bd-a763-7416520f6642",
+        "started": "2026-12-29T00:44:56.506Z",
+        "elapsed": 2,
+        "codes": {
+          "201": 60
+        },
+        "passed": false,
+        "successful_rps": 30,
+        "error_rate": 0,
+        "rate": 30,
+        "seconds": 2,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 0,
+        "late_successes": 0,
+        "inside_window_rps": 30.0,
+        "tail_only_shortfall": false,
+        "burst": 1,
+        "rows": {
+          "trade": 60,
+          "decision": 60
+        },
+        "consistent": true
+      }
+    },
+    "normal": {
+      "total": 1200,
+      "dispatched": 1200,
+      "success": 1197,
+      "inside_window": 1194,
+      "max_in_flight": 45,
+      "dispatch_p99_ms": 32,
+      "p50": 72,
+      "p95": 376,
+      "p99": 536,
+      "run": "d8094c1a-47de-49aa-893f-15d7ca14a332",
+      "started": "2026-12-29T00:44:58.833Z",
+      "elapsed": 12.079674199000001,
+      "codes": {
+        "201": 1197,
+        "connection": 3
+      },
+      "passed": false,
+      "successful_rps": 99.09207651470368,
+      "error_rate": 0.0025,
+      "rate": 100,
+      "seconds": 12,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 79.67419900000117,
+      "late_successes": 3,
+      "inside_window_rps": 99.5,
+      "tail_only_shortfall": false,
+      "burst": 1,
+      "rows": {
+        "trade": 1197,
+        "decision": 1197
+      },
+      "consistent": true,
+      "companion": {
+        "total": 1200,
+        "dispatched": 1200,
+        "success": 1200,
+        "inside_window": 1196,
+        "max_in_flight": 57,
+        "dispatch_p99_ms": 88,
+        "p50": 81,
+        "p95": 510,
+        "p99": 573,
+        "run": "f81b75d5-1f48-451f-8865-ca88bc850ccf",
+        "started": "2026-12-29T00:44:58.963Z",
+        "elapsed": 12.018612948,
+        "codes": {
+          "201": 1200
+        },
+        "passed": false,
+        "successful_rps": 99.8451323120186,
+        "error_rate": 0,
+        "rate": 100,
+        "seconds": 12,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 18.612947999999463,
+        "late_successes": 4,
+        "inside_window_rps": 99.66666666666667,
+        "tail_only_shortfall": false,
+        "burst": 1,
+        "rows": {
+          "trade": 1200,
+          "decision": 1200
+        },
+        "consistent": true
+      }
+    },
+    "peak": {
+      "total": 9000,
+      "dispatched": 8907,
+      "success": 5300,
+      "inside_window": 5096,
+      "max_in_flight": 256,
+      "dispatch_p99_ms": 123,
+      "p50": 1100,
+      "p95": 1781,
+      "p99": 2700,
+      "run": "86ebceab-b8f4-4abb-bae6-e823e636f21b",
+      "started": "2026-12-29T00:45:11.289Z",
+      "elapsed": 30.733351239,
+      "codes": {
+        "201": 5300,
+        "503": 3604,
+        "client_limit": 93,
+        "connection": 3
+      },
+      "passed": false,
+      "successful_rps": 172.45109258616768,
+      "error_rate": 0.4111111111111111,
+      "rate": 300,
+      "seconds": 30,
+      "unavailable": {
+        "ingest_queue": 3579,
+        "uvicorn": 25
+      },
+      "replicas": 3,
+      "tail_ms": 733.351239000001,
+      "late_successes": 204,
+      "inside_window_rps": 169.86666666666667,
+      "tail_only_shortfall": false,
+      "burst": 1,
+      "rows": {
+        "trade": 5300,
+        "decision": 5300
+      },
+      "consistent": true,
+      "companion": {
+        "total": 3000,
+        "dispatched": 3000,
+        "success": 2998,
+        "inside_window": 2994,
+        "max_in_flight": 34,
+        "dispatch_p99_ms": 42,
+        "p50": 67,
+        "p95": 287,
+        "p99": 492,
+        "run": "4fb74b95-6f42-4932-817d-ffdd8bd854bb",
+        "started": "2026-12-29T00:45:11.334Z",
+        "elapsed": 30.060663527,
+        "codes": {
+          "201": 2998,
+          "connection": 2
+        },
+        "passed": false,
+        "successful_rps": 99.73166418323551,
+        "error_rate": 0.0006666666666666666,
+        "rate": 100,
+        "seconds": 30,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 60.66352699999911,
+        "late_successes": 4,
+        "inside_window_rps": 99.8,
+        "tail_only_shortfall": false,
+        "burst": 1,
+        "rows": {
+          "trade": 2998,
+          "decision": 2998
+        },
+        "consistent": true
+      }
+    },
+    "recovery": {
+      "total": 150,
+      "dispatched": 150,
+      "success": 150,
+      "inside_window": 150,
+      "max_in_flight": 4,
+      "dispatch_p99_ms": 75,
+      "p50": 13,
+      "p95": 82,
+      "p99": 134,
+      "run": "685810cf-f378-43a2-bf86-3e3f01778ff0",
+      "started": "2026-12-29T00:45:42.575Z",
+      "elapsed": 5,
+      "codes": {
+        "201": 150
+      },
+      "passed": false,
+      "successful_rps": 30,
+      "error_rate": 0,
+      "rate": 30,
+      "seconds": 5,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 0,
+      "late_successes": 0,
+      "inside_window_rps": 30.0,
+      "tail_only_shortfall": false,
+      "burst": 1,
+      "rows": {
+        "trade": 150,
+        "decision": 150
+      },
+      "consistent": true,
+      "companion": {
+        "total": 150,
+        "dispatched": 150,
+        "success": 150,
+        "inside_window": 150,
+        "max_in_flight": 4,
+        "dispatch_p99_ms": 71,
+        "p50": 13,
+        "p95": 80,
+        "p99": 122,
+        "run": "1b32fd3b-12a4-49b0-bf4d-566350df7f1c",
+        "started": "2026-12-29T00:45:42.583Z",
+        "elapsed": 5,
+        "codes": {
+          "201": 150
+        },
+        "passed": false,
+        "successful_rps": 30,
+        "error_rate": 0,
+        "rate": 30,
+        "seconds": 5,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 0,
+        "late_successes": 0,
+        "inside_window_rps": 30.0,
+        "tail_only_shortfall": false,
+        "burst": 1,
+        "rows": {
+          "trade": 150,
+          "decision": 150
+        },
+        "consistent": true
+      }
+    }
+  },
+  "peak_summary": {
+    "success": 5300,
+    "total": 9000,
+    "elapsed": 30.733351239,
+    "successful_rps": 172.45109258616768,
+    "passed_series": []
+  }
+}

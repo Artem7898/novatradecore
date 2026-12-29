@@ -36,6 +36,7 @@ def report(
         p95=p95,
         p99=p99,
         codes={"201": success, "503": errors},
+        unavailable={"unknown": errors} if errors else {},
         passed=success / elapsed >= 300 and errors / total < 0.01 and p95 < 250 and p99 < 500,
     )
 
@@ -71,6 +72,9 @@ def test_profiles_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         ["--concurrency", "1"],
         ["--soak-minutes", "-1"],
         ["--soak-minutes", "61"],
+        ["--ports", "9401", "--companion"],
+        ["--burst-size", "0"],
+        ["--burst-size", "257"],
     ],
 )
 def test_bounds_before_launch(args: list[str]) -> None:
@@ -160,6 +164,53 @@ def test_slo_never_rounds_up_even_if_last_response_only_just_missed() -> None:
 def test_reject_bad_accounting(key: str, value: object) -> None:
     with pytest.raises((lab.LabError, ValueError)):
         lab.validate_report({**report(), key: value}, 300, 30, 3)
+
+
+@pytest.mark.parametrize(
+    "counts",
+    [{}, {"storage": 1}, {"leaked-message": 2}, {"uvicorn": -1, "admission": 3}, {"ingest_queue": True, "unknown": 1}],
+)
+def test_reject_invalid_503_counts(counts: dict[str, int]) -> None:
+    with pytest.raises(lab.LabError, match="503 source"):
+        lab.validate_report({**report(errors=2), "unavailable": counts}, 300, 30, 3)
+
+
+def test_503_diagnostics_preserve_failures_and_status_totals() -> None:
+    counts = {"uvicorn": 2, "ingest_queue": 1, "admission": 1, "storage": 1, "outbox": 1, "audit": 1, "unknown": 1}
+    measured = lab.validate_report({**report(errors=8), "unavailable": counts}, 300, 30, 3)
+    assert measured["unavailable"] == counts
+    assert measured["codes"]["503"] == 8 and measured["success"] == 8992
+    assert not measured["passed"]
+
+
+def test_companion_failures_are_visible_and_cannot_hide_or_add_to_peak_successes() -> None:
+    _, plan = lab.parse(["--output", "out.json", "--companion", "--burst-size", "192"])
+    assert plan.companion and plan.burst_size == 192
+    out = StringIO()
+
+    def measured(app: dict[str, str], config: lab.Plan, rate: int, seconds: int) -> lab.Report:
+        other = config.ports == lab.COMPANION_PORTS
+        assert other == (app["name"] == "companion")
+        if other:
+            assert rate <= 100 and config.burst_size == 1
+        sample = report(rate, seconds, errors=int(other and seconds == 30))
+        return dict(lab.validate_report(sample, rate, seconds, 3), consistent=True)
+
+    stacks = [({"name": name}, {}, lambda: True) for name in ("main", "companion")]
+    with patch.object(lab, "launch", side_effect=stacks), patch.object(lab, "measure", side_effect=measured):
+        assert not lab.run(plan, out)
+    result = json.loads(out.getvalue())
+    assert result["failed_stages"] == ["peak.companion"]
+    assert result["peak_summary"]["success"] == 9000
+    assert result["runs"]["peak"]["companion"]["codes"]["503"] == 1
+
+
+def test_burst_profile_verifies_generator_schedule_before_row_checks() -> None:
+    app = {"PATH": "/bin", "INGEST_API_TOKENS": "test-client"}
+    with patch.object(lab, "call", return_value=json.dumps(report())) as call:
+        with pytest.raises(lab.LabError, match="arrival pattern"):
+            lab.measure(app, lab.Plan(burst_size=192), 300, 30)
+    assert call.call_args.kwargs["env"]["NOVA_LAB_BURST"] == "192"
 
 
 def test_client_data_and_database_counts() -> None:

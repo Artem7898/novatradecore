@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import close_old_connections, connection, transaction
@@ -14,7 +16,7 @@ from trades.services.claim import claim
 from trades.services.events import enqueue
 from trades.services.fills import InvalidFill, matches_fill, process_fill
 from trades.services.risk_engine import RiskEngineService
-from trades.telemetry import correlation_id, span
+from trades.telemetry import correlation_id, observe_risk, span
 
 
 class TradeConflictError(ValueError):
@@ -57,9 +59,10 @@ class IngestTradeService:
             data.quantity,
         ):
             raise TradeConflictError(trade)
+        shadow = None
         if isinstance(data, AccountedTrade) and policy is not None:
             if created:
-                process_fill(trade, data, policy)
+                shadow = process_fill(trade, data, policy)
             elif not matches_fill(trade, data, policy.exchanges[data.exchange_id]):
                 raise TradeConflictError(trade)
         elif policy is not None and data.exchange_id in policy.exchanges:
@@ -70,6 +73,8 @@ class IngestTradeService:
             with span("risk"):
                 self._record_decision(data, trade)
                 enqueue(trade)
+                if shadow is not None:
+                    transaction.on_commit(partial(observe_risk, trade.is_high_risk, *shadow), robust=True)
         return trade, created
 
     def _record_decision(self, data: TradeSchemaIn, trade: Trade) -> None:

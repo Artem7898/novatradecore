@@ -25,7 +25,7 @@ def matches_fill(trade: Trade, data: AccountedTrade, route: BookRoute) -> bool:
 
 
 @transaction.atomic(savepoint=False)
-def process_fill(trade: Trade, data: AccountedTrade, policy: FillPolicy) -> None:
+def process_fill(trade: Trade, data: AccountedTrade, policy: FillPolicy) -> tuple[bool, bool]:
     route = policy.exchanges[data.exchange_id]
     try:
         observation = Observation.model_validate(
@@ -53,14 +53,14 @@ def process_fill(trade: Trade, data: AccountedTrade, policy: FillPolicy) -> None
         if report["replay"]:
             raise InvalidFill
         entry = LedgerEntry.objects.select_related("book").get(book__account=route.account, event_id=movement.event_id)
-        _record_shadow(trade, data, route, entry, observation, policy.limits)
+        return _record_shadow(trade, data, route, entry, observation, policy.limits)
     except ValueError:
         raise InvalidFill from None
 
 
 def _record_shadow(
     trade: Trade, data: AccountedTrade, route: BookRoute, entry: LedgerEntry, observation: Observation, limits: Limits
-) -> None:
+) -> tuple[bool, bool]:
     state = ShadowState.objects.filter(book=entry.book).first()
     if state is None:
         if entry.sequence != 1 or ShadowState.objects.filter(exchange_id=data.exchange_id).exists():
@@ -94,3 +94,4 @@ def _record_shadow(
         },
         decision={"mode": "shadow", "version": limits.version, "policy_sha256": limits.digest, **decision},
     )
+    return decision["post"]["action"] == "breach", decision["pre"]["action"] == "review"

@@ -13,7 +13,7 @@ from urllib.request import Request
 import pytest
 
 from trades.adapters.solana_rpc import MAINNET_GENESIS_HASH
-from trades.controls.finality import observe_evm, observe_solana, replay_evm, replay_solana
+from trades.controls.finality import Observation, observe_evm, observe_solana, replay_evm, replay_solana
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TX = json.loads((FIXTURES / "solana/meteora_swap2.json").read_text())
@@ -40,12 +40,14 @@ class Script:
         self.replies: list[object] = []
         self.methods: list[str] = []
         self.params: list[list[object]] = []
+        self.hosts: list[str] = []
 
     @contextmanager
     def reply(self, request: Request, *, timeout: float) -> Generator[Response]:
         assert request.get_method() == "POST" and timeout == 5
         assert isinstance(request.data, bytes)
         call = json.loads(request.data)
+        self.hosts.append(request.host)
         self.methods.append(call["method"])
         self.params.append(call["params"])
         result = self.replies.pop(0)
@@ -144,6 +146,155 @@ def test_solana_first_absence_can_recover_on_retry(rpc: Script, monkeypatch: pyt
     with patch("trades.adapters.solana_rpc.time.sleep"):
         assert observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=initial) == initial
     assert not rpc.replies
+
+
+def corroborate(previous: Observation | None = None) -> Observation:
+    return observe_solana(SIGNATURE, scope="route", outer=2, inner=2, min_providers=2, previous=previous)
+
+
+def test_corroboration_uses_distinct_hosts_and_full_finality_checks(
+    rpc: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "SOLANA_RPC_URLS",
+        "https://one.invalid/a?token=private,https://ONE.invalid.:8443/b,https://two.invalid",
+    )
+    rpc.replies = SOL * 3
+    single = observe_solana(SIGNATURE, scope="route", outer=2, inner=2)
+    assert single.chain_verified and single.min_providers == 1
+    confirmed = corroborate(single)
+    assert confirmed.chain_verified and confirmed.min_providers == 2 and confirmed.commitment == "finalized"
+    assert confirmed.fingerprint == single.fingerprint and confirmed.height == SLOT
+    assert rpc.hosts == ["one.invalid"] * 8 + ["two.invalid"] * 4
+    assert rpc.methods == ["getGenesisHash", "getSignatureStatuses", "getTransaction", "getSignatureStatuses"] * 3
+    assert "private" not in repr(confirmed) and not rpc.replies
+    with pytest.raises(ValueError, match="weaker_policy"):
+        observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=confirmed)
+
+
+@pytest.mark.parametrize(
+    "urls,reason",
+    [
+        ("https://one.invalid", "insufficient_providers"),
+        ("https://one.invalid/a,https://ONE.invalid.:8443/b?key=private", "insufficient_providers"),
+        ("https://[::1],https://[0:0:0:0:0:0:0:1]", "insufficient_providers"),
+        ("https://127.0.0.1,https://[::ffff:127.0.0.1]", "insufficient_providers"),
+        ("https://127.0.0.1,https://127.1", "rpc_unavailable"),
+        ("https://one.invalid,http://two.invalid", "rpc_unavailable"),
+        ("https://one.invalid,https://user@two.invalid", "rpc_unavailable"),
+        ("https://one.invalid,https://%6Fne.invalid", "rpc_unavailable"),
+    ],
+)
+def test_corroboration_rejects_insufficient_or_unsafe_hosts_before_io(
+    rpc: Script, monkeypatch: pytest.MonkeyPatch, urls: str, reason: str
+) -> None:
+    monkeypatch.setenv("SOLANA_RPC_URLS", urls)
+    result = corroborate()
+    assert not result.chain_verified and result.reason == reason and result.min_providers == 2
+    assert "private" not in repr(result) and not rpc.methods
+
+
+@pytest.mark.parametrize("count", [True, 0, 9, 2.5])
+def test_corroboration_rejects_invalid_counts(rpc: Script, count: object) -> None:
+    with pytest.raises(ValueError, match="invalid_provider_count"):
+        observe_solana(SIGNATURE, scope="route", outer=2, inner=2, min_providers=count)
+    assert not rpc.methods
+
+
+@pytest.mark.parametrize(
+    "alternative,reason",
+    [
+        ([TimeoutError("provider-private")], "rpc_unavailable"),
+        (["other-network"], "rpc_unavailable"),
+        ([MAINNET_GENESIS_HASH, {"context": {"slot": SLOT}, "value": [None]}], "provider_disagreement"),
+        (SOL[:2] + [{**TX, "blockTime": TX["blockTime"] + 1}, SOL_STATUS], "provider_disagreement"),
+        (SOL[:2] + [{**TX, "transaction": {"signatures": ["other"]}}], "provider_disagreement"),
+        (SOL[:2] + [{**TX, "meta": {**TX["meta"], "innerInstructions": []}}, SOL_STATUS], "provider_disagreement"),
+        (
+            SOL[:3] + [{**SOL_STATUS, "value": [{**SOL_STATUS["value"][0], "confirmationStatus": "confirmed"}]}],
+            "provider_disagreement",
+        ),
+    ],
+)
+def test_corroboration_failure_preserves_pin_and_policy_without_asserting_rollback(
+    rpc: Script, monkeypatch: pytest.MonkeyPatch, alternative: list[object], reason: str
+) -> None:
+    monkeypatch.setenv("SOLANA_RPC_URLS", "https://one.invalid,https://two.invalid,https://three.invalid")
+    monkeypatch.setenv("SOLANA_RPC_ATTEMPTS", "8")
+    rpc.replies = SOL * 3 + alternative + SOL * 2
+    initial = corroborate()
+    failed = corroborate(initial)
+    assert failed.reason == reason and not failed.chain_verified and failed.revoked and not failed.rollback
+    assert failed.height == SLOT and failed.fingerprint == initial.fingerprint and failed.min_providers == 2
+    assert "private" not in repr(failed) and "three.invalid" not in rpc.hosts
+    with pytest.raises(ValueError, match="weaker_policy"):
+        observe_solana(SIGNATURE, scope="route", outer=2, inner=2, previous=failed)
+    assert corroborate(failed) == initial and not rpc.replies
+
+
+def test_corroboration_compares_slots_before_pinning_and_requires_unanimous_rollback(
+    rpc: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SOLANA_RPC_URLS", "https://one.invalid,https://two.invalid")
+    status = {**SOL_STATUS, "value": [{**SOL_STATUS["value"][0], "slot": SLOT + 1}]}
+    moved = [MAINNET_GENESIS_HASH, status, {**TX, "slot": SLOT + 1}, status]
+    absent = [MAINNET_GENESIS_HASH, {"context": {"slot": SLOT}, "value": [None]}]
+    rpc.replies = SOL + moved + SOL * 3 + moved * 3 + absent * 2
+    split = corroborate()
+    assert split.reason == "provider_disagreement" and split.fingerprint is None and not split.chain_verified
+    original = corroborate(split)
+    disputed = corroborate(original)
+    assert disputed.reason == "provider_disagreement" and disputed.revoked and not disputed.rollback
+    changed = corroborate(disputed)
+    assert changed.reason == "reorg_detected" and changed.rollback and changed.height == SLOT
+    assert changed.fingerprint == original.fingerprint and not changed.chain_verified
+    missing = corroborate(original)
+    assert missing.reason == "disappeared" and missing.revoked and missing.rollback and not rpc.replies
+
+
+def test_quorum_rejects_same_error_codes_with_conflicting_evidence(
+    rpc: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SOLANA_RPC_URLS", "https://one.invalid,https://two.invalid")
+    rpc.replies = SOL * 2
+    pinned = corroborate()
+    assert pinned.chain_verified
+
+    def status(**changes: Any) -> dict[str, Any]:
+        return {**SOL_STATUS, "value": [{**SOL_STATUS["value"][0], **changes}]}
+
+    def missing_instruction(slot: int, block_time: int) -> list[object]:
+        record = {**TX, "slot": slot, "blockTime": block_time, "meta": {**TX["meta"], "innerInstructions": []}}
+        return [MAINNET_GENESIS_HASH, status(slot=slot), record, status(slot=slot)]
+
+    absent = missing_instruction(SLOT, TX["blockTime"])
+    for left, right in (
+        (SOL[:2] + [{**TX, "slot": SLOT + 1}], SOL[:3] + [status(slot=SLOT + 2)]),
+        (absent, missing_instruction(SLOT + 1, TX["blockTime"])),
+        (absent, missing_instruction(SLOT, TX["blockTime"] + 1)),
+        ([MAINNET_GENESIS_HASH, status(err="failed")], [MAINNET_GENESIS_HASH, status(err="failed", slot=SLOT + 1)]),
+        (
+            [MAINNET_GENESIS_HASH, status(confirmationStatus="processed")],
+            [MAINNET_GENESIS_HASH, status(confirmationStatus="confirmed")],
+        ),
+    ):
+        rpc.replies = left + right
+        failed = corroborate(pinned)
+        assert failed.reason == "provider_disagreement" and failed.revoked and not failed.rollback
+        assert failed.fingerprint == pinned.fingerprint and failed.height == SLOT and not rpc.replies
+
+    rpc.replies = absent * 2
+    agreed = corroborate(pinned)
+    assert agreed.reason == "disappeared" and agreed.rollback and not rpc.replies
+
+
+def test_quorum_rejects_lag_after_a_newer_first_read(rpc: Script, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SOLANA_RPC_URLS", "https://one.invalid,https://two.invalid")
+    status = {**SOL_STATUS, "value": [{**SOL_STATUS["value"][0], "slot": SLOT + 1}]}
+    missing = {"context": {"slot": SLOT}, "value": [None]}
+    rpc.replies = SOL * 2 + [MAINNET_GENESIS_HASH, status, {**TX, "slot": SLOT + 1}, missing] * 2
+    failed = corroborate(corroborate())
+    assert failed.reason == "rpc_unavailable" and failed.revoked and not failed.rollback and not rpc.replies
 
 
 @pytest.mark.parametrize(

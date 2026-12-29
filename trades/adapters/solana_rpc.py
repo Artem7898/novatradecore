@@ -2,9 +2,13 @@
 
 import json
 import os
+import re
 import secrets
 import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from http.client import HTTPException, HTTPResponse
+from ipaddress import IPv6Address, ip_address
 from typing import Literal, cast
 from urllib.parse import urlsplit
 from urllib.request import HTTPErrorProcessor, Request, build_opener
@@ -17,21 +21,41 @@ _MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _Method = Literal["getGenesisHash", "getSignatureStatuses", "getTransaction"]
 
 
-class FinalityError(ValueError):
+@dataclass(frozen=True, slots=True)
+class ProviderFailure:
+    """Retain the provenance of negative votes without exposing RPC URLs or responses."""
+
+    reason: str
+    slot: int | None = None
+    commitment: str | None = None
+    block_time: int | None = None
+
+
+class _ObservedError(ValueError):
+    def __init__(self, reason: str, slot: int | None) -> None:
+        super().__init__(reason)
+        self.slot = slot
+
+
+class FinalityError(_ObservedError):
     """Preserve the provisional commitment separately from the rejection code."""
 
-    def __init__(self, commitment: Literal["processed", "confirmed"], *, recheck: bool) -> None:
-        super().__init__("reorg_detected" if recheck else "insufficient_finality")
+    def __init__(
+        self, commitment: Literal["processed", "confirmed"], *, recheck: bool, slot: int | None = None
+    ) -> None:
+        super().__init__("reorg_detected" if recheck else "insufficient_finality", slot)
         self.commitment = commitment
 
 
 class MissingStatusError(ValueError):
     """Preserve the RPC error code and whether a null status came from an up-to-date node."""
 
-    def __init__(self, *, recheck: bool, current: bool) -> None:
+    def __init__(self, *, recheck: bool, current: bool, tip: int | None = None, slot: int | None = None) -> None:
         super().__init__("reorg_detected" if recheck else "rpc_unavailable")
         self.recheck = recheck
+        self.tip = tip
         self.current = current
+        self.slot = slot
 
 
 class _Unavailable(Exception):
@@ -106,11 +130,11 @@ def _slot(value: object) -> int:
     return value
 
 
-def _check_success(record: dict[str, object]) -> None:
+def _check_success(record: dict[str, object], slot: int) -> None:
     if "err" not in record:
         raise _Unavailable
     if record["err"] is not None:
-        raise ValueError("unsuccessful_transaction")
+        raise _ObservedError("unsuccessful_transaction", slot)
 
 
 def _status(result: object, expected_slot: int | None, *, recheck: bool) -> int:
@@ -123,18 +147,19 @@ def _status(result: object, expected_slot: int | None, *, recheck: bool) -> int:
         try:
             tip = _slot(_object(data.get("context")).get("slot"))
         except _Unavailable:
-            raise MissingStatusError(recheck=recheck, current=False) from None
-        raise MissingStatusError(recheck=recheck, current=expected_slot is not None and tip >= expected_slot)
+            tip = None
+        current = tip is not None and expected_slot is not None and tip >= expected_slot
+        raise MissingStatusError(recheck=recheck, current=current, tip=tip, slot=expected_slot)
     status = _object(value)
     observed_slot = _slot(status.get("slot"))
     if expected_slot is not None and observed_slot != expected_slot:
         raise ValueError("reorg_detected")
     if _slot(_object(data.get("context")).get("slot")) < observed_slot:
         raise _Unavailable
-    _check_success(status)
+    _check_success(status, observed_slot)
     commitment = status.get("confirmationStatus")
     if commitment in ("processed", "confirmed"):
-        raise FinalityError(commitment, recheck=recheck)
+        raise FinalityError(commitment, recheck=recheck, slot=observed_slot)
     if commitment != "finalized" or status.get("confirmations") is not None:
         raise ValueError("insufficient_finality")
     return observed_slot
@@ -147,11 +172,20 @@ def _transaction(result: object, signature: str, expected_slot: int) -> dict[str
     signatures = _object(record.get("transaction")).get("signatures")
     if not isinstance(signatures, list) or not signatures or cast(list[object], signatures)[0] != signature:
         raise ValueError("not_verified")
-    _check_success(_object(record.get("meta")))
+    _check_success(_object(record.get("meta")), expected_slot)
     timestamp = record.get("blockTime")
     if type(timestamp) is not int or not 0 <= timestamp < 2**63:
         raise ValueError("not_verified")
     return record
+
+
+def _validate_request(signature: str, expected_slot: int | None) -> None:
+    try:
+        validate_signature(signature)
+    except ValueError:
+        raise ValueError("invalid_signature") from None
+    if expected_slot is not None and (type(expected_slot) is not int or not 0 <= expected_slot < 2**64):
+        raise ValueError("invalid_slot")
 
 
 def fetch_finalized(signature: str, *, expected_slot: int | None = None) -> dict[str, object]:
@@ -160,14 +194,70 @@ def fetch_finalized(signature: str, *, expected_slot: int | None = None) -> dict
     A slot seen before a transport failure stays pinned across providers and retries.
     Raises ValueError with a stable reason code only. No signing or submission.
     """
-    try:
-        validate_signature(signature)
-    except ValueError:
-        raise ValueError("invalid_signature") from None
-    if expected_slot is not None and (type(expected_slot) is not int or not 0 <= expected_slot < 2**64):
-        raise ValueError("invalid_slot")
+    _validate_request(signature, expected_slot)
+    return _fetch(signature, expected_slot, *_config())
 
-    urls, timeout, attempts = _config()
+
+def _provider_host(url: str) -> str:
+    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    if not host or "%" in host:
+        raise ValueError("rpc_unavailable")
+    try:
+        address = ip_address(host)
+    except ValueError:
+        # Reject legacy numeric IPv4 spellings such as 127.1 or 0x7f000001.
+        if all(re.fullmatch("0x[0-9a-f]+|[0-9]+", part) for part in host.split(".")):
+            raise ValueError("rpc_unavailable") from None
+        return host
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        return str(address.ipv4_mapped)
+    return str(address)
+
+
+def fetch_independent(
+    signature: str, *, count: int, expected_slot: int | None = None
+) -> Iterator[dict[str, object] | ProviderFailure]:
+    """Read once per distinct configured host. Preserve slots when comparing failed observations."""
+    _validate_request(signature, expected_slot)
+    if type(count) is not int or not 2 <= count <= 8:
+        raise ValueError("invalid_provider_count")
+    urls, timeout, _ = _config()
+    providers: dict[str, str] = {}
+    for url in urls:
+        # Different paths, keys and ports on one host never add votes.
+        providers.setdefault(_provider_host(url), url)
+    if len(providers) < count:
+        raise ValueError("insufficient_providers")
+    for url in list(providers.values())[:count]:
+        try:
+            # Compare actual slots only after independent reads. Do not let one provider pin another.
+            tx = _fetch(signature, None, [url], timeout, 1)
+        except MissingStatusError as exc:
+            current = exc.tip is not None and expected_slot is not None and exc.tip >= expected_slot
+            if not current or (exc.recheck and not exc.current):
+                yield ProviderFailure("rpc_unavailable")
+            else:
+                yield ProviderFailure("disappeared", exc.slot)
+        except FinalityError as exc:
+            yield ProviderFailure(str(exc), exc.slot, exc.commitment)
+        except _ObservedError as exc:
+            yield ProviderFailure(str(exc), exc.slot)
+        except ValueError as exc:
+            # An internally inconsistent read cannot attest to a new inclusion.
+            # A malformed commitment also gives no evidence of finality loss.
+            reason = str(exc)
+            if reason == "reorg_detected":
+                reason = "provider_disagreement"
+            elif reason == "insufficient_finality":
+                reason = "rpc_unavailable"
+            yield ProviderFailure(reason)
+        else:
+            yield tx
+
+
+def _fetch(
+    signature: str, expected_slot: int | None, urls: list[str], timeout: float, attempts: int
+) -> dict[str, object]:
     status_params: list[object] = [[signature], {"searchTransactionHistory": True}]
     tx_params: list[object] = [
         signature,

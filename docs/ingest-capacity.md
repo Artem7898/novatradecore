@@ -1,5 +1,7 @@
 # Trade ingestion at 300 requests/s · Приём 300 сделок/с
 
+[HTTP 503 diagnosis and updated limits · Причины HTTP 503 и новые ограничения](ingest-overload.md)
+
 [Five-minute endurance test and migration check · Пять минут под нагрузкой и проверка миграции](ingest-soak.md)
 
 **15 December 2026 UTC · POST `/api/v1/trades/ingest/`** · [English](#english) · [По-русски](#русский) · [Video / Видео, 06:25](guide/README.md)
@@ -61,7 +63,7 @@ Exit code 0 indicates that measurement completed. Inspect `complete`, `passed`, 
 
 ## Enable and roll back · Включение и откат
 
-The [optional overlay](../docker-compose.capacity.yml) applies to an existing, migrated production stack with its own secrets and trusted ingress. It uses three processes sharing a single port. Recheck load balancing on your host. Allow up to 24 database connections per web replica plus a separate budget for operations. The default **300 per minute** permits only 5/s on average. A client sending 300/s needs at least 18,000 per 60 s and sufficient tenant quota. Adjust approved quotas before rollout. Do not copy the lab quota to production.
+The [optional overlay](../docker-compose.capacity.yml) applies to an existing, migrated production stack with its own secrets and trusted ingress. It uses three processes sharing a single port. The Uvicorn limit is now 96 per process. The measurements above used 64. Recheck load balancing on your host. Allow up to 24 database connections per web replica plus a separate budget for operations. The default **300 per minute** permits only 5/s on average. A client sending 300/s needs at least 18,000 per 60 s and sufficient tenant quota. Adjust approved quotas before rollout. Do not copy the lab quota to production.
 
 [Дополнительный файл Compose](../docker-compose.capacity.yml) применяется поверх настроенного стека после миграций, с собственными секретами и доверенным входным прокси. Три процесса используют общий порт. Проверьте распределение нагрузки и выделите до 24 соединений БД на реплику web плюс резерв для обслуживания. Стандартные **300 в минуту** дают в среднем 5/с. Для клиента с 300/с согласуйте минимум 18 000 запросов за 60 с и достаточный лимит арендатора. Лабораторная квота для рабочего контура не предназначена.
 

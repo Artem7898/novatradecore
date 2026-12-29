@@ -63,3 +63,26 @@ tests:
             exp_annotations:
               summary: "Prometheus cannot scrape NovaTradeCore"
               description: "Check target discovery, TLS, the metrics credential and the readiness endpoint."
+  - name: Compare committed fills only when there is enough traffic
+    interval: 30s
+    input_series:
+      - series: 'novatrade_risk_comparisons_total{job="novatrade",profile="service"}'
+        values: '0+20x15'
+      - series: 'novatrade_risk_v1_only_total{job="novatrade",profile="service"}'
+        values: '0+1x15'
+      - series: 'novatrade_risk_v2_only_total{job="novatrade",profile="service"}'
+        values: '0+2x15'
+      - series: 'novatrade_risk_comparisons_total{job="novatrade",profile="quiet"}'
+        values: '0+1x15'
+      - series: 'novatrade_risk_v1_only_total{job="novatrade",profile="quiet"}'
+        values: '0+0x15'
+      - series: 'novatrade_risk_v2_only_total{job="novatrade",profile="quiet"}'
+        values: '0+1x15'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: NovaRiskDisagreement
+        exp_alerts:
+          - exp_labels: {profile: service, severity: warning}
+            exp_annotations:
+              summary: "Risk v1 and shadow v2 differ on at least 10% of fills"
+              description: "Review compare_risk by policy. Actual fills must still be recorded."

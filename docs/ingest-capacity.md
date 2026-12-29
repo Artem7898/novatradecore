@@ -1,5 +1,7 @@
 # Trade ingestion at 300 requests/s · Приём 300 сделок/с
 
+[Five-minute endurance test and migration check · Пять минут под нагрузкой и проверка миграции](ingest-soak.md)
+
 **15 December 2026 UTC · POST `/api/v1/trades/ingest/`** · [English](#english) · [По-русски](#русский) · [Video / Видео, 06:25](guide/README.md)
 
 | Run / Серия | Sent/s | s | 201 / Total | 503 | 201/s | p50 / p95 / p99 (ms) | 201 in window |

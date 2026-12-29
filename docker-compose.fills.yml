@@ -1,0 +1,13 @@
+# Optional overlay for docker-compose.production.yml behind a trusted HTTPS proxy.
+services:
+  web:
+    environment:
+      NOVA_ACCESS_POLICY: ${NOVA_ACCESS_POLICY:?Configure tenant access before enabling accounted fills}
+      NOVA_FILL_POLICY_FILE: /run/nova/fill-policy.json
+    volumes:
+      - type: bind
+        source: ${NOVA_FILL_POLICY_FILE:?Specify the path to the validated fill policy}
+        target: /run/nova/fill-policy.json
+        read_only: true
+        bind:
+          create_host_path: false

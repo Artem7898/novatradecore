@@ -80,6 +80,8 @@ def _digest(value: object) -> str:
 
 def _decide(current: Observation, previous: Observation | None, reason: str) -> Observation:
     if previous and previous.fingerprint:
+        if reason == "event_not_found":
+            reason = "disappeared"
         if current.fingerprint and (current.height, current.block_hash, current.fingerprint) != (
             previous.height,
             previous.block_hash,
@@ -156,18 +158,25 @@ def _solana_key(signature: str, scope: Scope, outer: int, inner: int | None) -> 
     )
 
 
+def _matches(key: Observation, items: object) -> list[dict[str, object]]:
+    return [
+        ix
+        for obj in as_array(items, allow_empty=True)
+        if (ix := as_object(obj)).get("outer") == key.index and ix.get("inner") == key.inner
+    ]
+
+
 def _instruction(key: Observation, report: Mapping[str, object]) -> Observation:
     if report.get("signature") != key.transaction:
         raise ValueError("not_verified")
-    items = as_array(report.get("routes" if key.scope == "route" else "swaps"), allow_empty=True)
-    selected = [
-        ix for obj in items if (ix := as_object(obj)).get("outer") == key.index and ix.get("inner") == key.inner
-    ]
-    if len(selected) != 1:
-        raise ValueError("event_not_found")
     slot = report.get("slot")
     if type(slot) is not int:
         raise ValueError("invalid_slot")
+    selected = _matches(key, report.get("routes" if key.scope == "route" else "swaps"))
+    if not selected:
+        raise ValueError("event_not_found")
+    if len(selected) > 1:
+        raise ValueError("ambiguous_event")
     return replace(
         key,
         height=_index(slot),
@@ -191,18 +200,38 @@ def observe_solana(
     slot = previous.height if previous else None
     report = solana_verify.verify(signature, expected_slot=slot)
     key = replace(key, commitment=report.get("commitment"))
+    # The verifier marks the whole report unverified if its last supported event is gone.
+    # A decoder rejection at the selected position is not evidence of absence.
+    if (
+        previous
+        and previous.fingerprint
+        and key.commitment == "finalized"
+        and report.get("signature") == signature
+        and report.get("slot") == slot
+    ):
+        try:
+            excluded = _matches(key, report.get("excluded", []))
+        except ValueError:
+            return _decide(key, previous, "not_verified")
+        if excluded:
+            return _decide(key, previous, "not_verified")
+        if report.get("swaps") == [] and report.get("routes") == []:
+            return _decide(key, previous, "event_not_found")
     if report.get("chain_verified") is not True or key.commitment != "finalized":
         reason = report.get("reason", "not_verified")
         if reason == "verified":
             reason = "insufficient_finality"
-        if reason == "rpc_unavailable" and slot is not None and _missing_solana(signature, slot):
-            reason = "disappeared"
+        if previous and previous.fingerprint and "missing_status_current" in report:
+            # A null status after a finalized status is already a second observation.
+            absent = report["missing_status_current"] is True and (
+                reason == "reorg_detected" or (slot is not None and _missing_solana(signature, slot))
+            )
+            reason = "disappeared" if absent else "rpc_unavailable"
         return _decide(key, previous, reason)
     try:
         current = _instruction(key, report)
     except ValueError as exc:
-        reason = "disappeared" if previous and previous.fingerprint and str(exc) == "event_not_found" else str(exc)
-        return _decide(key, previous, reason)
+        return _decide(key, previous, str(exc))
     return _decide(current, previous, "verified")
 
 

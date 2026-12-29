@@ -1,8 +1,13 @@
 # Changelog
 
-This file records changes verified from the repository history. The project version is `2.0.0` in `pyproject.toml`; dated maintenance entries below do not imply a new package version, Git tag or published GitHub Release. Dates refer to merges into `master`, except for the initial repository snapshot.
+## 2.1.0
 
-## Unreleased
+### Execution controls and accounting
+
+- Report a disappeared Solana instruction or a corroborated missing status consistently on recheck. Preserve the event fingerprint and distinguish RPC failures from rollback evidence.
+- Support owner-specific short limits per instrument. Existing scalar budgets still work when a schedule is absent.
+- Add opt-in [accounted ingestion](docs/fill-processing.md) with automatic long-only postings and shadow Risk Engine v2. Migration 0011 adds two tables without changing historical trades or the default v1 response.
+- Test worker retries, error handling, cleanup and delivery. Add [sustained load measurements](docs/ingest-soak.md) and a separate HTTPS test for the complete accounting and notification path.
 
 ### Trade ingestion at 300 requests/s
 

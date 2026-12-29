@@ -4,7 +4,6 @@ import hashlib
 import json
 import re
 from collections import Counter, deque
-from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from typing import Annotated, Any, Literal, Self
 
@@ -89,17 +88,20 @@ def check_history(limits: Limits, history: list[Revision]) -> None:
         raise ValueError("unregistered_policy")
 
 
-class Observation(_Strict):
-    account: _Name
+class ExecutionContext(_Strict):
     timestamp_s: _Seconds
-    trade: TradeSchemaIn
-    fill_price: _Money
-    fill_quantity: _Money
     equity_before_usd: _Money
     equity_after_usd: _Money
     fx_usd: _Money
     fx_timestamp_s: _Seconds
     fx_source: _Name
+
+
+class Observation(ExecutionContext):
+    account: _Name
+    trade: TradeSchemaIn
+    fill_price: _Money
+    fill_quantity: _Money
 
     @model_validator(mode="after")
     def validate_fx(self) -> Self:
@@ -120,17 +122,20 @@ def _hash(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-@dataclass
-class _Book:
-    units: dict[str, Decimal] = field(default_factory=dict[str, Decimal])
-    exposure: dict[str, Decimal] = field(default_factory=dict[str, Decimal])
+class ShadowBook(BaseModel):
+    """One account's rolling state. Serialize with mode=json to retain decimal precision."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    units: dict[str, Decimal] = Field(default_factory=dict[str, Decimal])
+    exposure: dict[str, Decimal] = Field(default_factory=dict[str, Decimal])
     gross: Decimal = Decimal(0)
     peak: Decimal = Decimal(0)
     opening: Decimal = Decimal(0)
     volume: Decimal = Decimal(0)
     day: int = -1
     count: int = 0
-    recent: deque[int] = field(default_factory=deque[int])
+    recent: deque[int] = Field(default_factory=deque[int])
 
     def advance(self, row: Observation) -> None:
         while self.recent and self.recent[0] <= row.timestamp_s - 60:
@@ -143,7 +148,7 @@ class _Book:
         self.peak = max(self.peak, row.equity_before_usd)
 
 
-def _evaluate(book: _Book, row: Observation, limits: Limits, *, post: bool, stopped: bool) -> dict[str, Any]:
+def _evaluate(book: ShadowBook, row: Observation, limits: Limits, *, post: bool, stopped: bool) -> dict[str, Any]:
     trade = row.trade
     asset = trade.symbol.split("/")[0]
     qty = row.fill_quantity if post else trade.quantity
@@ -211,6 +216,19 @@ def _evaluate(book: _Book, row: Observation, limits: Limits, *, post: bool, stop
     return {"action": action, "reasons": reasons, "checks": checks}
 
 
+def evaluate_fill(book: ShadowBook, row: Observation, limits: Limits, *, kill_switch: bool = False) -> dict[str, Any]:
+    """Advance a single account in execution order, including shadow-blocked fills."""
+    if book.recent and row.timestamp_s < book.recent[-1]:
+        raise ValueError("out_of_order")
+    with localcontext() as context:
+        context.prec = 160
+        book.advance(row)
+        pre = _evaluate(book, row, limits, post=False, stopped=kill_switch)
+        digest = _hash([limits.digest, row.model_dump(mode="json"), pre])
+        post = _evaluate(book, row, limits, post=True, stopped=kill_switch)
+    return {"decision_sha256": digest, "pre": pre, "post": post}
+
+
 def backtest(
     limits: Limits, events: list[Observation], reviews: list[Review], *, kill_switch: bool = False
 ) -> dict[str, Any]:
@@ -219,7 +237,7 @@ def backtest(
     pending = {review.decision_sha256: review for review in reviews}
     if len(pending) != len(reviews):
         raise ValueError("duplicate_review")
-    books: dict[str, _Book] = {}
+    books: dict[str, ShadowBook] = {}
     seen: dict[tuple[str, str], Observation] = {}
     decisions: list[dict[str, Any]] = []
     totals: Counter[str] = Counter()
@@ -238,17 +256,15 @@ def backtest(
                 raise ValueError("out_of_order")
             seen[key] = row
             last = row.timestamp_s
-            book = books.setdefault(row.account, _Book())
-            book.advance(row)
-            pre = _evaluate(book, row, limits, post=False, stopped=kill_switch)
-            digest = _hash([policy, row.model_dump(mode="json"), pre])
+            book = books.setdefault(row.account, ShadowBook())
+            result = evaluate_fill(book, row, limits, kill_switch=kill_switch)
+            digest, pre, post = result["decision_sha256"], result["pre"], result["post"]
             review = pending.pop(digest, None)
             if review and (pre["action"] != "review" or review.reviewed_at_s < row.timestamp_s):
                 raise ValueError("invalid_review")
             verdict = pre["action"]
             if review:
                 verdict = "approved_shadow" if review.action == "approve" else "declined"
-            post = _evaluate(book, row, limits, post=True, stopped=kill_switch)
             totals[verdict] += 1
             totals["post_breaches"] += int(post["action"] == "breach")
             decisions.append(

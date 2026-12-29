@@ -10,6 +10,7 @@ import structlog
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from trades.schemas.fills import load_fill_policy
 from trades.telemetry import redact
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -160,3 +161,4 @@ NOVA_OUTBOX_ACK_SECONDS = env_int("NOVA_OUTBOX_ACK_SECONDS", 60, maximum=86400)
 NOVA_PG_INSERT = env_bool("NOVA_PG_INSERT", False)
 NOVA_INGEST_WORKERS = env_int("NOVA_INGEST_WORKERS", 0, minimum=0, maximum=16)
 NOVA_REDIS_COUNTER = env_bool("NOVA_REDIS_COUNTER", False)
+NOVA_FILL_POLICY = load_fill_policy(os.getenv("NOVA_FILL_POLICY_FILE"))

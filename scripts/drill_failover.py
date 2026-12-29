@@ -11,9 +11,11 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 import psycopg
@@ -25,7 +27,9 @@ COUNT = 128
 
 
 def docker(*args: str, stdin: bytes | None = None) -> str:
-    result = subprocess.run([*DOCKER, *args], input=stdin, capture_output=True, timeout=60, check=True)
+    excluded = {"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"}
+    local = {k: v for k, v in os.environ.items() if k not in excluded}
+    result = subprocess.run([*DOCKER, *args], input=stdin, capture_output=True, timeout=60, check=True, env=local)
     return result.stdout.decode().strip()
 
 
@@ -49,11 +53,13 @@ class Pair:
     def __init__(self) -> None:
         self.name = f"nt-drill-{secrets.token_hex(6)}"
         self.label = f"novatrade.drill={self.name}"
+        self.network: str | None = None
         self.ids: list[str] = []
         self.password = secrets.token_urlsafe(40)
         self.ports: dict[str, str] = {}
 
     def start(self, role: str) -> str:
+        require(self.network and role in {"primary", "standby"}, "invalid drill topology")
         # The startup gate allows sending a random password over stdin into tmpfs only.
         name = f"{self.name}-{role}"
         launch = """
@@ -73,15 +79,14 @@ class Pair:
             available.bind(("127.0.0.1", 0))
             local_port = available.getsockname()[1]
         cid = docker(
-            "run",
-            "--detach",
+            "create",
             "--pull=never",
             "--name",
             name,
             "--label",
             self.label,
             "--network",
-            self.name,
+            self.network,
             "--network-alias",
             role,
             "--publish",
@@ -103,6 +108,7 @@ class Pair:
             *options,
         )
         self.ids.append(cid)
+        docker("start", cid)
         binding = docker("port", cid, "5432/tcp")
         require(binding.startswith("127.0.0.1:"), "expected loopback-only port")
         self.ports[cid] = binding.split(":")[-1]
@@ -170,16 +176,40 @@ class Pair:
         )
         self.release(standby, standby=True)
 
-    def stop(self, cid: str, *, crash: bool = False) -> None:
+    def state(self, cid: str) -> str:
         require(cid in self.ids, "unknown drill container")
-        label = docker("inspect", "--format", '{{index .Config.Labels "novatrade.drill"}}', cid)
-        require(label == self.name, "drill label mismatch")
-        if crash:
-            docker("kill", "--signal=KILL", cid)
-        else:
-            docker("stop", "--time=10", cid)
-        require(docker("inspect", "--format", "{{.State.Running}}", cid) == "false", "node still running")
-        self.ids.remove(cid)
+        template = (
+            '{{.Id}} {{index .Config.Labels "novatrade.drill"}} {{.HostConfig.RestartPolicy.Name}} '
+            "{{.State.Status}} {{.State.Running}}"
+        )
+        identity, label, restart, status, running = docker("container", "inspect", "--format", template, cid).split()
+        require(identity == cid and label == self.name, "drill identity mismatch")
+        require(restart == "no", "automatic restart invalidates fencing")
+        require((status, running) in {("running", "true"), ("exited", "false"), ("created", "false")}, "unsafe state")
+        return status
+
+    def crash(self, cid: str) -> None:
+        require(self.state(cid) == "running", "expected active primary")
+        docker("kill", "--signal=KILL", cid)
+
+    def cleanup(self) -> None:
+        """Never delete by name or use a global prune, even on partial initialization."""
+        errors: list[Exception] = []
+        for cid in reversed(self.ids.copy()):
+            try:
+                self.state(cid)
+                docker("container", "rm", "--force", "--volumes", cid)
+                self.ids.remove(cid)
+            except Exception as exc:
+                errors.append(exc)
+        if self.network and not self.ids:
+            template = '{{.Id}} {{index .Labels "novatrade.drill"}}'
+            actual = docker("network", "inspect", "--format", template, self.network)
+            require(actual == f"{self.network} {self.name}", "drill network mismatch")
+            docker("network", "rm", self.network)
+            self.network = None
+        if errors:
+            raise ExceptionGroup("drill cleanup incomplete", errors)
 
 
 def snapshot(db: psycopg.Connection[Any]) -> dict[str, object]:
@@ -194,25 +224,53 @@ def snapshot(db: psycopg.Connection[Any]) -> dict[str, object]:
     return {"rows": len(rows), "sha256": digest}
 
 
+def detect_and_promote(
+    pair: Pair, primary: str, standby: str, lsn: str, before: dict[str, object], armed: Event
+) -> tuple[float, float]:
+    """A single-host watchdog. Lost connectivity alone never authorizes promotion."""
+    require(pair.state(primary) == "running", "primary missing before drill")
+    armed.set()
+    wait_for(lambda: pair.state(primary) == "exited", "fencing")
+    fenced = time.perf_counter()
+    require(pair.state(standby) == "running", "standby unavailable")
+    with pair.connect(standby) as replica:
+        status = replica.execute(
+            "SELECT pg_is_in_recovery(), pg_last_wal_replay_lsn() >= %s::pg_lsn", (lsn,)
+        ).fetchone()
+        require(status == (True, True), "standby has not replayed the required WAL")
+        require(snapshot(replica) == before, "fenced replica digest mismatch")
+        require(pair.state(primary) == "exited", "primary fence lost")
+        require(replica.execute("SELECT pg_promote(true, 15)").fetchone() == (True,), "promotion timed out")
+        require(
+            replica.execute("SELECT pg_is_in_recovery(), current_setting('transaction_read_only')").fetchone()
+            == (False, "off"),
+            "promotion did not make replica writable",
+        )
+    return fenced, time.perf_counter()
+
+
 def exercise(pair: Pair) -> dict[str, object]:
     started_at = datetime.now(UTC).isoformat()
     # Do not inherit libpq redirections or credentials from a developer's shell.
     for key in tuple(os.environ):
-        if key.startswith("PG"):
+        if key.startswith(("PG", "NOVA_")):
             del os.environ[key]
-    docker("network", "create", "--label", pair.label, pair.name)
+    pair.network = docker("network", "create", "--label", pair.label, pair.name)
     primary = pair.start("primary")
     pair.release(primary, standby=False)
     print("New primary ready", file=sys.stderr, flush=True)
+    standby = pair.start("standby")
+    hosts = "127.0.0.1,127.0.0.1"
+    ports = f"{pair.ports[primary]},{pair.ports[standby]}"
     os.environ.update(
         PYTHON_DOTENV_DISABLED="1",
         DJANGO_SETTINGS_MODULE="config.settings.test",
         TEST_DATABASE_ENGINE="postgresql",
-        DATABASE_HOST="127.0.0.1",
+        DATABASE_HOST=hosts,
         DATABASE_NAME="drill",
         DATABASE_USER="postgres",
         DATABASE_PASSWORD=pair.password,
-        DATABASE_PORT=pair.ports[primary],
+        DATABASE_PORT=ports,
         INGEST_API_TOKENS="{}",
     )
     sys.path.insert(0, str(ROOT))
@@ -221,17 +279,18 @@ def exercise(pair: Pair) -> dict[str, object]:
     django.setup()
     os.environ.pop("DATABASE_PASSWORD", None)
     from django.core.management import call_command
-    from django.db import connection
+    from django.db import OperationalError, connection
 
     from trades.schemas.requests import TradeSchemaIn
     from trades.services.ingest_trade import IngestTradeService
 
     require(
-        connection.settings_dict["PORT"] == pair.ports[primary]
+        connection.settings_dict["PORT"] == ports
         and connection.settings_dict["NAME"] == "drill"
-        and connection.settings_dict["HOST"] == "127.0.0.1",
+        and connection.settings_dict["HOST"] == hosts,
         "unexpected Django connection",
     )
+    connection.settings_dict["OPTIONS"].update(target_session_attrs="read-write", connect_timeout=2)
     call_command("migrate", interactive=False, verbosity=0)
     with pair.connect(primary) as source:
         migrations = [
@@ -242,7 +301,6 @@ def exercise(pair: Pair) -> dict[str, object]:
         if version_row is None:
             raise RuntimeError("missing PostgreSQL version")
         version = str(version_row[0])
-    standby = pair.start("standby")
     pair.replicate(primary, standby)
     print("New standby in recovery", file=sys.stderr, flush=True)
 
@@ -270,7 +328,7 @@ def exercise(pair: Pair) -> dict[str, object]:
         for index in range(COUNT):
             _, created = service.persist(payload(f"seed-{index}", f"{index + 1}.000000001"))
             require(created, "seed was not inserted")
-    connection.close()
+    require(str(connection.connection.info.port) == pair.ports[primary], "Django did not select primary")
     with pair.connect(primary) as source:
         before = snapshot(source)
         flush = source.execute("SELECT pg_current_wal_flush_lsn()::text").fetchone()
@@ -284,24 +342,40 @@ def exercise(pair: Pair) -> dict[str, object]:
         )
         pre = snapshot(replica)
         require(pre == before, "pre-failure digest mismatch")
-        print("Confirmed streamed records and decisions", file=sys.stderr, flush=True)
+    print("Confirmed streamed records and decisions", file=sys.stderr, flush=True)
+    armed = Event()
+    attempts = 0
+    with ThreadPoolExecutor(max_workers=1) as executor, redirect_stdout(io.StringIO()):
+        watchdog = executor.submit(detect_and_promote, pair, primary, standby, lsn, before, armed)
+        wait_for(lambda: armed.is_set() or watchdog.done(), "watchdog startup")
+        if watchdog.done():
+            watchdog.result()
+            raise RuntimeError("watchdog exited before crash")
         start = time.perf_counter()
-        pair.stop(primary, crash=True)
-        fenced = time.perf_counter()
-        require(replica.execute("SELECT pg_promote(true, 15)").fetchone() == (True,), "promotion timed out")
-        require(
-            replica.execute("SELECT pg_is_in_recovery(), current_setting('transaction_read_only')").fetchone()
-            == (False, "off"),
-            "promotion did not make replica writable",
-        )
-        writable = time.perf_counter()
-    connection.settings_dict["PORT"] = pair.ports[standby]
-    with redirect_stdout(io.StringIO()):
-        _, created = service.persist(payload("promoted", "91.000000003"))
-        require(created, "first new write rejected")
+        pair.crash(primary)
+
+        def write() -> bool:
+            nonlocal attempts
+            if watchdog.done():
+                watchdog.result()
+            attempts += 1
+            try:
+                _, created = service.persist(payload("promoted", "91.000000003"))
+            except OperationalError:
+                # Discard the original dead session and let libpq discover a writable host on reconnect.
+                connection.close()
+                return False
+            require(created, "first new write rejected")
+            require(str(connection.connection.info.port) == pair.ports[standby], "Django did not select promoted node")
+            return True
+
+        wait_for(write, "automatic client reconnection")
         committed = time.perf_counter()
+        fenced, writable = watchdog.result()
         _, replay_created = service.persist(payload("seed-0", "1.000000001"))
         require(not replay_created, "unexpected duplicate")
+        _, duplicate = service.persist(payload("promoted", "91.000000003"))
+        require(not duplicate, "duplicate on promoted node")
     connection.close()
     with pair.connect(standby) as promoted:
         after = snapshot(promoted)
@@ -318,6 +392,8 @@ def exercise(pair: Pair) -> dict[str, object]:
         "migrations": migrations,
         "streaming": True,
         "replication": "asynchronous",
+        "routing": "libpq target_session_attrs=read-write",
+        "write_attempts": attempts,
         "caught_up_to": lsn,
         "primary_before": before,
         "standby_before": pre,
@@ -326,6 +402,7 @@ def exercise(pair: Pair) -> dict[str, object]:
         "writable_ms": round((writable - start) * 1000, 3),
         "first_django_commit_ms": round((committed - start) * 1000, 3),
         "replay_created": replay_created,
+        "promoted_replay_created": duplicate,
         "trade_count": totals[0],
         "decision_count": totals[1],
         "drill": pair.name,
@@ -340,7 +417,7 @@ if __name__ == "__main__":
     try:
         report = exercise(pair)
     finally:
-        for cid in list(pair.ids):
-            pair.stop(cid)
+        pair.cleanup()
     report["stopped"] = True
+    report["removed"] = True
     print(json.dumps(report, indent=2))

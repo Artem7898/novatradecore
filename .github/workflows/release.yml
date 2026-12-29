@@ -61,6 +61,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          [[ "$remote" == "$(git rev-parse HEAD)" ]]
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            /^## / { include = ($2 == version); next }
+            include { print }
+          ' CHANGELOG.md | sed "s|(docs/|($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/|g" > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file notes.md --generate-notes \
             --title "NovaTradeCore $GITHUB_REF_NAME" \
             dist/*.whl dist/*.tar.gz dist/SHA256SUMS

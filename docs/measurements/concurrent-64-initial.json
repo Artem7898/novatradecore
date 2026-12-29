@@ -1,0 +1,312 @@
+{
+  "complete": true,
+  "passed": false,
+  "failed_stages": [
+    "peak"
+  ],
+  "versions": {
+    "pg": "16.15",
+    "redis": "v=7.4.11",
+    "node": "v24.22.3",
+    "python": "3.12.14",
+    "django": "5.2.20"
+  },
+  "schema": "0012_double_entry",
+  "conditions": {
+    "ports": [
+      9406,
+      9407,
+      9408
+    ],
+    "workers": 4,
+    "redis_counter": true,
+    "extended": false,
+    "pool_max": 8,
+    "concurrency": 64,
+    "soak_minutes": 0,
+    "host": "127.0.0.1",
+    "server": "asgi",
+    "pg_insert": true,
+    "access_audit": false,
+    "outbox": false,
+    "ingest_limit": 200000,
+    "pool_waiting": 16,
+    "pool_timeout": 2,
+    "tls": false,
+    "cpumax": "400000 100000"
+  },
+  "runs": {
+    "warmup": {
+      "total": 60,
+      "dispatched": 60,
+      "success": 60,
+      "inside_window": 60,
+      "max_in_flight": 3,
+      "dispatch_p99_ms": 15,
+      "p50": 10,
+      "p95": 38,
+      "p99": 70,
+      "run": "d5834a83-d8fe-4003-9ae6-dc28cd5a8030",
+      "started": "2026-12-29T00:39:16.959Z",
+      "elapsed": 2,
+      "codes": {
+        "201": 60
+      },
+      "passed": false,
+      "successful_rps": 30,
+      "error_rate": 0,
+      "rate": 30,
+      "seconds": 2,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 0,
+      "late_successes": 0,
+      "inside_window_rps": 30.0,
+      "tail_only_shortfall": false,
+      "rows": {
+        "trade": 60,
+        "decision": 60
+      },
+      "consistent": true,
+      "companion": {
+        "total": 60,
+        "dispatched": 60,
+        "success": 60,
+        "inside_window": 58,
+        "max_in_flight": 2,
+        "dispatch_p99_ms": 5,
+        "p50": 9,
+        "p95": 47,
+        "p99": 80,
+        "run": "3794816b-7fef-45f2-8ec6-38656fdcb159",
+        "started": "2026-12-29T00:39:16.902Z",
+        "elapsed": 2.0303355400000003,
+        "codes": {
+          "201": 60
+        },
+        "passed": false,
+        "successful_rps": 29.551765616041962,
+        "error_rate": 0,
+        "rate": 30,
+        "seconds": 2,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 30.33554000000027,
+        "late_successes": 2,
+        "inside_window_rps": 29.0,
+        "tail_only_shortfall": false,
+        "rows": {
+          "trade": 60,
+          "decision": 60
+        },
+        "consistent": true
+      }
+    },
+    "normal": {
+      "total": 1200,
+      "dispatched": 1200,
+      "success": 1200,
+      "inside_window": 1200,
+      "max_in_flight": 31,
+      "dispatch_p99_ms": 13,
+      "p50": 9,
+      "p95": 81,
+      "p99": 326,
+      "run": "8045edd5-5cdb-47e7-8947-75c5d78861c6",
+      "started": "2026-12-29T00:39:19.122Z",
+      "elapsed": 12,
+      "codes": {
+        "201": 1200
+      },
+      "passed": false,
+      "successful_rps": 100,
+      "error_rate": 0,
+      "rate": 100,
+      "seconds": 12,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 0,
+      "late_successes": 0,
+      "inside_window_rps": 100.0,
+      "tail_only_shortfall": false,
+      "rows": {
+        "trade": 1200,
+        "decision": 1200
+      },
+      "consistent": true,
+      "companion": {
+        "total": 1200,
+        "dispatched": 1200,
+        "success": 1200,
+        "inside_window": 1200,
+        "max_in_flight": 26,
+        "dispatch_p99_ms": 10,
+        "p50": 9,
+        "p95": 62,
+        "p99": 223,
+        "run": "46990b4e-74a7-4e17-80a9-bce74213f631",
+        "started": "2026-12-29T00:39:19.125Z",
+        "elapsed": 12,
+        "codes": {
+          "201": 1200
+        },
+        "passed": false,
+        "successful_rps": 100,
+        "error_rate": 0,
+        "rate": 100,
+        "seconds": 12,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 0,
+        "late_successes": 0,
+        "inside_window_rps": 100.0,
+        "tail_only_shortfall": false,
+        "rows": {
+          "trade": 1200,
+          "decision": 1200
+        },
+        "consistent": true
+      }
+    },
+    "peak": {
+      "total": 9000,
+      "dispatched": 9000,
+      "success": 8998,
+      "inside_window": 8991,
+      "max_in_flight": 104,
+      "dispatch_p99_ms": 22,
+      "p50": 26,
+      "p95": 299,
+      "p99": 352,
+      "run": "0daa1441-8942-4c70-ba4c-9d893b905750",
+      "started": "2026-12-29T00:39:31.314Z",
+      "elapsed": 30.013666832,
+      "codes": {
+        "201": 8998,
+        "connection": 2
+      },
+      "passed": false,
+      "successful_rps": 299.79675760265667,
+      "error_rate": 0.00022222222222222223,
+      "rate": 300,
+      "seconds": 30,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 13.666831999998408,
+      "late_successes": 7,
+      "inside_window_rps": 299.7,
+      "tail_only_shortfall": false,
+      "rows": {
+        "trade": 8998,
+        "decision": 8998
+      },
+      "consistent": true,
+      "companion": {
+        "total": 3000,
+        "dispatched": 3000,
+        "success": 3000,
+        "inside_window": 2998,
+        "max_in_flight": 25,
+        "dispatch_p99_ms": 13,
+        "p50": 19,
+        "p95": 57,
+        "p99": 129,
+        "run": "f6f9be57-e3fc-48bf-8f14-3114e853f2f6",
+        "started": "2026-12-29T00:39:31.320Z",
+        "elapsed": 30.010574902000002,
+        "codes": {
+          "201": 3000
+        },
+        "passed": false,
+        "successful_rps": 99.964762747683,
+        "error_rate": 0,
+        "rate": 100,
+        "seconds": 30,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 10.574902000001885,
+        "late_successes": 2,
+        "inside_window_rps": 99.93333333333334,
+        "tail_only_shortfall": false,
+        "rows": {
+          "trade": 3000,
+          "decision": 3000
+        },
+        "consistent": true
+      }
+    },
+    "recovery": {
+      "total": 150,
+      "dispatched": 150,
+      "success": 150,
+      "inside_window": 150,
+      "max_in_flight": 3,
+      "dispatch_p99_ms": 7,
+      "p50": 8,
+      "p95": 17,
+      "p99": 61,
+      "run": "e68b88ca-14e1-453b-a794-b02574339cea",
+      "started": "2026-12-29T00:40:01.580Z",
+      "elapsed": 5,
+      "codes": {
+        "201": 150
+      },
+      "passed": false,
+      "successful_rps": 30,
+      "error_rate": 0,
+      "rate": 30,
+      "seconds": 5,
+      "unavailable": {},
+      "replicas": 3,
+      "tail_ms": 0,
+      "late_successes": 0,
+      "inside_window_rps": 30.0,
+      "tail_only_shortfall": false,
+      "rows": {
+        "trade": 150,
+        "decision": 150
+      },
+      "consistent": true,
+      "companion": {
+        "total": 150,
+        "dispatched": 150,
+        "success": 150,
+        "inside_window": 150,
+        "max_in_flight": 3,
+        "dispatch_p99_ms": 6,
+        "p50": 8,
+        "p95": 23,
+        "p99": 73,
+        "run": "a5ac27eb-00cd-4e98-bc87-8a4fe5ea8b98",
+        "started": "2026-12-29T00:40:01.555Z",
+        "elapsed": 5,
+        "codes": {
+          "201": 150
+        },
+        "passed": false,
+        "successful_rps": 30,
+        "error_rate": 0,
+        "rate": 30,
+        "seconds": 5,
+        "unavailable": {},
+        "replicas": 3,
+        "tail_ms": 0,
+        "late_successes": 0,
+        "inside_window_rps": 30.0,
+        "tail_only_shortfall": false,
+        "rows": {
+          "trade": 150,
+          "decision": 150
+        },
+        "consistent": true
+      }
+    }
+  },
+  "peak_summary": {
+    "success": 8998,
+    "total": 9000,
+    "elapsed": 30.013666832,
+    "successful_rps": 299.79675760265667,
+    "passed_series": []
+  }
+}

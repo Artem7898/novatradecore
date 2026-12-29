@@ -13,7 +13,7 @@ from urllib.request import HTTPErrorProcessor, Request, build_opener
 
 from trades import solana_verify
 from trades.adapters.solana import as_array, as_object, reject_constant, unique_fields, validate_signature
-from trades.adapters.solana_rpc import MAINNET_GENESIS_HASH
+from trades.adapters.solana_rpc import MAINNET_GENESIS_HASH, ProviderFailure, fetch_independent
 from trades.adapters.uniswap_v2 import CHAIN_ID, Swap, decode_swap
 
 Scope = Literal["route", "pool"]
@@ -45,6 +45,7 @@ class Observation:
     chain_verified: bool = False
     revoked: bool = False
     rollback: bool = False
+    min_providers: int = 1
 
 
 def _index(value: int) -> int:
@@ -66,6 +67,8 @@ def _check_key(key: Observation, previous: Observation | None) -> None:
         raise ValueError("different_event")
     if previous.anchor_height is not None and key.anchor_height != previous.anchor_height:
         raise ValueError("changed_chain_anchor")
+    if key.min_providers < previous.min_providers:
+        raise ValueError("weaker_policy")
     if (previous.require_finalized and not key.require_finalized) or (key.min_confirmations or 0) < (
         previous.min_confirmations or 0
     ):
@@ -192,11 +195,55 @@ def replay_solana(tx: object, *, scope: Scope, outer: int, inner: int | None = N
     return _instruction(_solana_key(report["signature"], scope, outer, inner), report)
 
 
+def _corroborate_solana(key: Observation, previous: Observation | None) -> Observation:
+    """Compare unpinned event evidence before applying the previous observation's pin."""
+    slot = previous.height if previous else None
+    results: list[Observation | ProviderFailure] = []
+    try:
+        for tx in fetch_independent(key.transaction, count=key.min_providers, expected_slot=slot):
+            if isinstance(tx, ProviderFailure):
+                results.append(tx)
+                continue
+            report = solana_verify.replay(tx)
+            if "signature" not in report or _matches(key, report["excluded"]):
+                results.append(ProviderFailure("not_verified"))
+                continue
+            try:
+                results.append(_instruction(key, report))
+            except ValueError as exc:
+                reason = str(exc)
+                if reason == "event_not_found" and slot is not None:
+                    reason = "disappeared"
+                results.append(ProviderFailure(reason, report["slot"], "finalized", report["block_time"]))
+    except ValueError as exc:
+        return _decide(key, previous, str(exc))
+
+    if len(results) != key.min_providers or ProviderFailure("rpc_unavailable") in results:
+        return _decide(key, previous, "rpc_unavailable")
+    first = results[0]
+    if any(other != first for other in results[1:]):
+        return _decide(key, previous, "provider_disagreement")
+    if isinstance(first, ProviderFailure):
+        return _decide(replace(key, commitment=first.commitment), previous, first.reason)
+    return _decide(replace(first, commitment="finalized"), previous, "verified")
+
+
 def observe_solana(
-    signature: str, *, scope: Scope, outer: int, inner: int | None = None, previous: Observation | None = None
+    signature: str,
+    *,
+    scope: Scope,
+    outer: int,
+    inner: int | None = None,
+    previous: Observation | None = None,
+    min_providers: int = 1,
 ) -> Observation:
-    key = _solana_key(signature, scope, outer, inner)
+    """Require matching finalized event evidence from the first N distinct configured RPC hosts."""
+    if type(min_providers) is not int or not 1 <= min_providers <= 8:
+        raise ValueError("invalid_provider_count")
+    key = replace(_solana_key(signature, scope, outer, inner), min_providers=min_providers)
     _check_key(key, previous)
+    if min_providers > 1:
+        return _corroborate_solana(key, previous)
     slot = previous.height if previous else None
     report = solana_verify.verify(signature, expected_slot=slot)
     key = replace(key, commitment=report.get("commitment"))

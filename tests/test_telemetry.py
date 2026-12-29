@@ -211,3 +211,14 @@ async def test_scrape_requires_a_dedicated_credential_and_does_not_count_itself(
     assert "novatrade_http_requests_total 0\n" in response.content.decode()
     assert credential not in response.content.decode()
     assert t.snapshot()["requests"] == 0
+
+
+def test_risk_divergence_has_fixed_dimensions():
+    for high in (True, False):
+        for breach in (True, False):
+            t.observe_risk(high, breach, high and not breach)
+    lines = t.metrics_text().splitlines()
+    assert "novatrade_risk_comparisons_total 4" in lines
+    assert "novatrade_risk_v1_only_total 1" in lines
+    assert "novatrade_risk_v2_only_total 1" in lines
+    assert "novatrade_risk_v2_reviews_total 1" in lines

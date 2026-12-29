@@ -3,6 +3,8 @@
 Use an unused --output path. A completed measurement can have passed=false.
 --extended adds the 60-second repeat at 300/s and a 30-second run at 310/s.
 --soak-minutes N adds N one-minute windows at 100/s before recovery.
+--companion runs a second isolated stack on 9400–9402 at up to 100/s.
+--burst-size N groups arrivals in peak stages without changing their count.
 No existing database, Redis, web server, secrets file or Docker context is used.
 """
 
@@ -18,6 +20,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -32,6 +35,7 @@ import psycopg
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = sorted(path.stem for path in (ROOT / "trades/migrations").glob("[0-9][0-9][0-9][0-9]_*.py"))
 HOST = "127.0.0.1"
+COMPANION_PORTS = (9400, 9401, 9402)
 DOCKER = ("docker", "--host=unix:///var/run/docker.sock")
 SERVER = """import socket, sys, uvicorn
 sock = socket.socket(fileno=int(sys.argv[1]))
@@ -59,6 +63,8 @@ class Plan:
     pool_max: int = 8
     concurrency: int = 64
     soak_minutes: int = 0
+    companion: bool = False
+    burst_size: int = 1
 
     def __post_init__(self) -> None:
         require(self.ports and len(set(self.ports)) == len(self.ports), "Supply unique lab ports")
@@ -68,6 +74,8 @@ class Plan:
         # Uvicorn counts the readiness connection itself against the concurrency limit.
         require(2 <= self.concurrency <= 256, "Concurrency must be 2–256")
         require(type(self.soak_minutes) is int and 0 <= self.soak_minutes <= 60, "Soak duration must be 0–60 minutes")
+        require(not self.companion or set(self.ports).isdisjoint(COMPANION_PORTS), "Companion uses 9400–9402")
+        require(type(self.burst_size) is int and 1 <= self.burst_size <= 256, "Burst size must be 1–256")
 
     def stages(self) -> list[tuple[str, int, int]]:
         phases = [("warmup", 30, 2), ("normal", 100, 12), ("peak", 300, 30)]
@@ -85,6 +93,8 @@ def parse(argv: list[str] | None) -> tuple[Path, Plan]:
         "--baseline", action="store_true", help="Use zero ingestion workers and the original Redis counter"
     )
     parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--companion", action="store_true")
+    parser.add_argument("--burst-size", type=int, default=1)
     parser.add_argument("--soak-minutes", type=int, default=0, help="0–60 one-minute windows at 100 requests/s")
     parser.add_argument("--workers", type=int, help="NOVA_INGEST_WORKERS (default 4)")
     parser.add_argument(
@@ -106,7 +116,15 @@ def parse(argv: list[str] | None) -> tuple[Path, Plan]:
         require(raw in ("true", "false"), "Invalid NOVA_REDIS_COUNTER")
         counter = raw == "true"
     return args.output, Plan(
-        tuple(args.ports), workers, counter, args.extended, args.pool_max, args.concurrency, args.soak_minutes
+        ports=tuple(args.ports),
+        workers=workers,
+        redis_counter=counter,
+        extended=args.extended,
+        pool_max=args.pool_max,
+        concurrency=args.concurrency,
+        soak_minutes=args.soak_minutes,
+        companion=args.companion,
+        burst_size=args.burst_size,
     )
 
 
@@ -343,6 +361,14 @@ def validate_report(report: Report, rate: int, seconds: int, replicas: int) -> R
         "Unexpected test profile",
     )
     codes = report["codes"]
+    unavailable = report.get("unavailable", {})
+    require(
+        isinstance(unavailable, dict)
+        and unavailable.keys() <= {"uvicorn", "ingest_queue", "admission", "storage", "outbox", "audit", "unknown"}
+        and all(type(count) is int and count >= 0 for count in unavailable.values())
+        and sum(unavailable.values()) == codes.get("503", 0),
+        "HTTP 503 source totals mismatch",
+    )
     require(
         all(
             re.fullmatch(r"[1-5][0-9]{2}|client_limit|read_error|connection|contract", k) and type(v) is int and v >= 0
@@ -390,6 +416,7 @@ def validate_report(report: Report, rate: int, seconds: int, replicas: int) -> R
     result.update(
         rate=rate,
         seconds=seconds,
+        unavailable=unavailable,
         replicas=replicas,
         tail_ms=(elapsed - seconds) * 1000,
         late_successes=n - report["inside_window"],
@@ -401,8 +428,14 @@ def validate_report(report: Report, rate: int, seconds: int, replicas: int) -> R
 
 def measure(app: dict[str, str], plan: Plan, rate: int, seconds: int) -> Report:
     client = {"PATH": app["PATH"], "INGEST_API_TOKENS": app["INGEST_API_TOKENS"], "NOVA_LOAD_LAB": "yes"}
+    burst = plan.burst_size if rate >= 300 else 1
+    if burst != 1:
+        client["NOVA_LAB_BURST"] = str(burst)
     output = call(["node", "scripts/capacity.mjs", str(rate), str(seconds), *map(str, plan.ports)], env=client)
-    report = validate_report(json.loads(output), rate, seconds, len(plan.ports))
+    raw = json.loads(output)
+    require(raw.get("burst", 1) == burst, "Unexpected arrival pattern")
+    report = validate_report(raw, rate, seconds, len(plan.ports))
+    report["burst"] = burst
     with connect(app) as db:
         rows = db.execute(
             """
@@ -423,14 +456,20 @@ def measure(app: dict[str, str], plan: Plan, rate: int, seconds: int) -> Report:
 def snapshot(out: TextIO, plan: Plan, versions: dict[str, str], runs: dict[str, Report], complete: bool) -> bool:
     """Publish partial measurements too. A failed peak cannot be hidden by a faster later series."""
     peaks = [r for r in runs.values() if r["rate"] >= 300]
-    failed_stages = [
-        name
-        for name, r in runs.items()
-        if not r["consistent"]
-        or r["success"] != r["total"]
-        or (r["rate"] >= 300 and not r["passed"])
-        or (name != "warmup" and (r["p95"] >= 250 or r["p99"] >= 500))
-    ]
+
+    def failed(name: str, r: Report) -> bool:
+        return (
+            not r["consistent"]
+            or r["success"] != r["total"]
+            or (r["rate"] >= 300 and not r["passed"])
+            or (name != "warmup" and (r["p95"] >= 250 or r["p99"] >= 500))
+        )
+
+    failed_stages = [name for name, r in runs.items() if failed(name, r)]
+    if plan.companion:
+        failed_stages.extend(
+            f"{name}.companion" for name, r in runs.items() if "companion" not in r or failed(name, r["companion"])
+        )
     passed = complete and set(runs) == {name for name, _, _ in plan.stages()} and not failed_stages
     elapsed = sum(r["elapsed"] for r in peaks)
     success = sum(r["success"] for r in peaks)
@@ -472,28 +511,50 @@ def snapshot(out: TextIO, plan: Plan, versions: dict[str, str], runs: dict[str, 
     return passed
 
 
+def launch(stack: ExitStack, plan: Plan) -> tuple[dict[str, str], dict[str, str], Callable[[], bool]]:
+    listeners: list[socket.socket] = []
+    for port in plan.ports:
+        sock = stack.enter_context(socket.socket())
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((HOST, port))
+        sock.listen(2048)
+        listeners.append(sock)
+    app, versions = provision(stack, plan)
+    return app, versions, start_workers(stack, listeners, app, plan)
+
+
 def run(plan: Plan, out: TextIO) -> bool:
     runs: dict[str, Report] = {}
     with ExitStack() as stack:
-        listeners: list[socket.socket] = []
-        for port in plan.ports:
-            sock = stack.enter_context(socket.socket())
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.bind((HOST, port))
-            sock.listen(2048)
-            listeners.append(sock)
-        app, versions = provision(stack, plan)
-        ready = start_workers(stack, listeners, app, plan)
+        app, versions, ready = launch(stack, plan)
+        probes = [ready]
+        companion = None
+        if plan.companion:
+            reference = Plan(ports=COMPANION_PORTS)
+            other, other_versions, other_ready = launch(stack, reference)
+            require(versions == other_versions, "Companion version mismatch")
+            probes.append(other_ready)
+            executor = stack.enter_context(ThreadPoolExecutor(max_workers=1))
+            companion = (executor, other, reference)
         for name, rate, seconds in plan.stages():
-            require(ready(), "Readiness check failed")
+            require(all(probe() for probe in probes), "Readiness check failed")
+            pending = None
+            if companion:
+                executor, other, reference = companion
+                pending = executor.submit(measure, other, reference, min(rate, 100), seconds)
             report = measure(app, plan, rate, seconds)
+            if pending:
+                report["companion"] = pending.result()
             runs[name] = report
             snapshot(out, plan, versions, runs, False)
-            require(report["consistent"], "Trade or RiskDecision count does not match 201 responses")
+            require(
+                report["consistent"] and (not pending or report["companion"]["consistent"]),
+                "Trade or RiskDecision count does not match 201 responses",
+            )
             print(
                 f"{name}: {report['success']}/{report['total']} ({report['successful_rps']} successful/s)", flush=True
             )
-        require(ready(), "Final readiness check failed")
+        require(all(probe() for probe in probes), "Final readiness check failed")
     return snapshot(out, plan, versions, runs, True)
 
 

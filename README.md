@@ -76,9 +76,11 @@ uv run --frozen python -m scripts.dashboard_walkthrough
 
 Open <http://127.0.0.1:8042/dashboard/> and look for two buys, one sell and one high-risk record. Ctrl+C stops the viewer. Each script uses its own temporary database. The RPC demo at **04:14** runs on a separate server. See the [PostgreSQL migration check](docs/paper-migration.md) before upgrading your own instance.
 
-## Accounted fills in 2.1.0
+## Accounted fills in 2.1.1
 
-[Opt in per exchange](docs/fill-processing.md) to post a fill to a dedicated ledger and record a shadow Risk Engine v2 decision in the same transaction. Apply migration 0011 first. Standard v1 requests and responses remain unchanged when the feature is off.
+Apply migrations through 0012 with ledger writers paused. Check the [double-entry journal and trial balance](docs/double-entry.md) before resuming writes. See the [release notes](CHANGELOG.md) for the sqlparse security fix, [overload measurements](docs/ingest-overload.md) and [multi-provider Solana verification](docs/finality-controls.md).
+
+[Opt in per exchange](docs/fill-processing.md) to post a fill to a dedicated ledger and record a shadow Risk Engine v2 decision in the same transaction. Standard v1 requests and responses remain unchanged when the feature is off.
 
 ## Development setup
 

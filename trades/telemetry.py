@@ -140,10 +140,15 @@ class Registry:
             (
                 "ingest_requests",
                 "ingest_errors",
+                "ingest_queue_full",
                 "ingest_duplicates",
                 "ingest_conflicts",
                 "rpc_errors",
                 "balance_differences",
+                "risk_comparisons",
+                "risk_v1_only",
+                "risk_v2_only",
+                "risk_v2_reviews",
             ),
             0,
         )
@@ -173,6 +178,22 @@ def observe_rpc(seconds: float, ok: bool) -> None:
     with _REG.lock:
         _REG.rpc.add(seconds)
         _REG.counters["rpc_errors"] += int(not ok)
+
+
+def observe_ingest_overload(seconds: float) -> None:
+    """Queue admission runs outside Django's HTTP middleware."""
+    _REG.record(seconds, 503, True)
+    with _REG.lock:
+        _REG.counters["ingest_queue_full"] += 1
+
+
+def observe_risk(v1_high: bool, v2_breach: bool, v2_review: bool) -> None:
+    """Compare committed, enrolled fills. Reviews are separate from post-fill breaches."""
+    with _REG.lock:
+        _REG.counters["risk_comparisons"] += 1
+        _REG.counters["risk_v1_only"] += int(v1_high and not v2_breach)
+        _REG.counters["risk_v2_only"] += int(v2_breach and not v1_high)
+        _REG.counters["risk_v2_reviews"] += int(v2_review)
 
 
 def balance_mismatch() -> None:

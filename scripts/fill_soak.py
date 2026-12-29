@@ -3,11 +3,13 @@
 import argparse
 import json
 import math
+import signal
 import socket
 import ssl
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -74,7 +76,7 @@ def launch(stack: ExitStack, app: dict[str, str], directory: Path) -> HTTPSConne
             "rsa:2048",
             "-nodes",
             "-days",
-            "1",
+            "4",
             "-subj",
             "/CN=localhost",
             "-addext",
@@ -137,8 +139,8 @@ def launch(stack: ExitStack, app: dict[str, str], directory: Path) -> HTTPSConne
     return client
 
 
-def run(seconds: int) -> dict[str, object]:
-    require(2 <= seconds <= 3600 and seconds % 2 == 0, "Use an even duration between 2 and 3600 seconds")
+def run(seconds: int, progress: Callable[[dict[str, object]], None] | None = None) -> dict[str, object]:
+    require(2 <= seconds <= 259200 and seconds % 2 == 0, "Use an even duration between 2 and 259200 seconds")
     count = seconds * 5
     with ExitStack() as stack:
         env, versions = provision(stack, Plan())
@@ -149,6 +151,8 @@ def run(seconds: int) -> dict[str, object]:
         clock = time.monotonic()
         latencies = []
         repeats = 0
+        if progress:
+            progress(dict(start=start.isoformat(), schema=MIGRATIONS[-1], seconds=seconds, versions=versions))
         for i in range(count):
             due = clock + i / 5
             time.sleep(max(0, due - time.monotonic()))
@@ -164,6 +168,20 @@ def run(seconds: int) -> dict[str, object]:
                 else:
                     require(original == result["id"], "Replay changed trade id")
                     repeats += 1
+            if progress and (i + 1) % 300 == 0:
+                with connect(env) as db:
+                    pending = db.execute("SELECT count(*) FROM trades_outboxevent WHERE state <> 'done'").fetchone()[0]
+                progress(
+                    dict(
+                        timestamp=datetime.now(UTC).isoformat(),
+                        elapsed_s=round(time.monotonic() - clock, 2),
+                        created=i + 1,
+                        replays=repeats,
+                        pending=pending,
+                        p99_ms=round(sorted(latencies[-300:])[296], 2),
+                    )
+                )
+        time.sleep(max(0, clock + seconds - time.monotonic()))
         elapsed = time.monotonic() - clock
         with connect(env) as db:
             db.autocommit = True
@@ -182,6 +200,19 @@ def run(seconds: int) -> dict[str, object]:
                 JOIN trades_eventnotification n ON n.event_id=o.event_id
             """).fetchone()
             require(joined == count and breaches == count - 3, "Trade, risk or delivery mismatch")
+            postings, total, fees, income, inventory = db.execute("""
+                SELECT count(*), sum(amount_usd),
+                       sum(amount_usd) FILTER (WHERE debit='expense:fees:SOL'),
+                       sum(amount_usd) FILTER (WHERE credit='income:sale:SOL'),
+                       sum(CASE WHEN debit='inventory:SOL' THEN amount_usd
+                                WHEN credit='inventory:SOL' THEN -amount_usd ELSE 0 END)
+                FROM trades_journalposting
+            """).fetchone()
+            require(
+                (postings, total, fees, income, inventory)
+                == (5 * count // 2, Decimal("100.6") * count, Decimal("0.1") * count, count // 2, 0),
+                "Journal mismatch",
+            )
             position = db.execute("SELECT quantity,cost,realized FROM trades_position").fetchall()
             require(position == [(0, 0, Decimal("0.4") * count)], "Accounting mismatch")
             require(db.execute("SELECT sequence FROM trades_shadowstate").fetchall() == [(count,)], "State mismatch")
@@ -202,6 +233,8 @@ def run(seconds: int) -> dict[str, object]:
             replays=repeats,
             joined=joined,
             post_breaches=breaches,
+            postings=postings,
+            turnover_per_side_usd=str(total),
             realized_usd=str(position[0][2]),
             closing_units="0",
             latency_ms={f"p{q}": round(latencies[math.ceil(q * count / 100) - 1], 2) for q in (50, 95, 99)},
@@ -211,4 +244,25 @@ def run(seconds: int) -> dict[str, object]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=300)
-    print(json.dumps(run(parser.parse_args().seconds), indent=2))
+    parser.add_argument("--progress", type=Path, help="New JSONL file for minute-by-minute checkpoints")
+    args = parser.parse_args()
+
+    def interrupt(*_args: object) -> None:
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, interrupt)
+    if args.progress:
+        with args.progress.open("x", encoding="utf-8") as log:
+
+            def record(row: dict[str, object]) -> None:
+                print(json.dumps(row), file=log, flush=True)
+
+            try:
+                report = run(args.seconds, record)
+            except BaseException as error:
+                record({"state": "failed", "error": type(error).__name__})
+                raise
+            record({"state": "complete", **report})
+    else:
+        report = run(args.seconds)
+    print(json.dumps(report, indent=2))

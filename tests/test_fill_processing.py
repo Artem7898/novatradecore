@@ -235,3 +235,37 @@ def test_unenrolled_context_cannot_emit_conflict(feed, buy, trade_payload, setti
     assert feed({**trade_payload, "exchange_id": "other"}).status_code == 201
     assert feed({**buy, "exchange_id": "other"}).status_code == 422
     assert OutboxEvent.objects.get().kind == "trade.accepted"
+
+
+def test_risk_comparison_is_commit_only_and_replay_safe(feed, buy, monkeypatch):
+    from django.core.management import call_command
+
+    from trades import telemetry
+
+    monkeypatch.setattr(telemetry, "_REG", telemetry.Registry())
+    event = AccountedTrade.model_validate(buy)
+    service = IngestTradeService()
+    with transaction.atomic():
+        service.persist(event)
+        assert "novatrade_risk_comparisons_total 0" in telemetry.metrics_text()
+        transaction.set_rollback(True)
+    assert not FillRecord.objects.exists()
+    assert "novatrade_risk_comparisons_total 0" in telemetry.metrics_text()
+    assert feed(buy).status_code == 201
+    assert feed(buy).status_code == 200
+    counters = telemetry.metrics_text().splitlines()
+    assert "novatrade_risk_comparisons_total 1" in counters
+    assert "novatrade_risk_v1_only_total 0" in counters
+    assert "novatrade_risk_v2_only_total 1" in counters
+    assert json.loads(call_command("compare_risk")) == [
+        dict(
+            v1="nominal-v1",
+            v2="risk-v2.0.0",
+            policy_sha256=FillRecord.objects.get().decision["policy_sha256"],
+            comparisons=1,
+            v1_only=0,
+            v2_only=1,
+            both=0,
+            reviews=0,
+        )
+    ]

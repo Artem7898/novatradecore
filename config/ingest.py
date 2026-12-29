@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
+from time import perf_counter
 from typing import IO, Any
 
 from django.core import signals
@@ -12,6 +13,8 @@ from django.core.handlers.asgi import ASGIHandler, get_script_prefix
 from django.core.handlers.base import BaseHandler
 from django.http import HttpResponseBase, JsonResponse
 from django.urls import set_script_prefix
+
+from trades.telemetry import observe_ingest_overload
 
 Message = Mapping[str, Any]
 Receive = Callable[[], Awaitable[Message]]
@@ -111,7 +114,10 @@ class IngestApplication:
             await self.default(scope, receive, send)
             return
         if self.pending >= self.max_pending:
+            started = perf_counter()
             busy = JsonResponse({"error": "Ingest queue full"}, status=503, headers={"Retry-After": "1"})
+            # This rejection never enters Django's telemetry middleware.
+            observe_ingest_overload(perf_counter() - started)
             await self.default.send_response(busy, send)
             return
         body = await self._admit(receive)

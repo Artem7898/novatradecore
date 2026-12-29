@@ -367,12 +367,18 @@ async def test_pending_limit_rejects_excess_before_reading_body(
         assert app.pending == 1
         rejected = await _request(app, trade_payload, auth_headers, receive=forbidden_read)
         assert rejected.status == 503 and rejected.headers["retry-after"] == "1"
+        assert rejected.json() == {"error": "Ingest queue full"}
+        assert "novatrade_ingest_queue_full_total 1" in telemetry.metrics_text()
+        assert "novatrade_ingest_errors_total 1" in telemetry.metrics_text()
+        assert telemetry.snapshot()["ingest_requests"] == 1
         assert app.pending == 1
     finally:
         disconnect.set()
         await first
     assert app.pending == 0 and not await Trade.objects.aexists()
     assert (await _request(app, trade_payload, auth_headers)).status == 201
+    assert telemetry.snapshot()["ingest_requests"] == 2
+    assert "novatrade_ingest_queue_full_total 1" in telemetry.metrics_text()
     assert app.pending == 0
 
 

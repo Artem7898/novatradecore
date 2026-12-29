@@ -5,6 +5,7 @@ from .events import OutboxEvent as OutboxEvent
 from .fills import FillRecord as FillRecord
 from .fills import ShadowState as ShadowState
 from .hooks import WebhookDelivery as WebhookDelivery
+from .journal import JournalPosting as JournalPosting
 from .ledger import LedgerBook as LedgerBook
 from .ledger import LedgerEntry as LedgerEntry
 from .ledger import Position as Position

@@ -6,7 +6,8 @@ from typing import Any, cast
 from django.db import transaction
 
 from trades.domain.lots import Lot, Method, acquire, consume, value
-from trades.models import LedgerBook, LedgerEntry, Position, PositionLot, ShadowState
+from trades.domain.postings_v1 import postings
+from trades.models import JournalPosting, LedgerBook, LedgerEntry, Position, PositionLot, ShadowState
 from trades.schemas.ledger import Movement
 from trades.telemetry import balance_mismatch
 
@@ -152,8 +153,16 @@ def post(
             seq += 1
             result = _apply(book, movement)
             result["sequence"] = seq
-            LedgerEntry.objects.create(
+            entry = LedgerEntry.objects.create(
                 book=book, event_id=movement.event_id, sequence=seq, payload=payload, report=result
+            )
+            JournalPosting.objects.bulk_create(
+                [
+                    JournalPosting(
+                        entry=entry, line=line, debit=pair.debit, credit=pair.credit, amount_usd=pair.amount_usd
+                    )
+                    for line, pair in enumerate(postings(payload, result), start=1)
+                ]
             )
             reports.append({**result, "replay": False})
     return reports

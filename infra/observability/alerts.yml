@@ -101,3 +101,18 @@ groups:
         annotations:
           summary: "Observed worker queue depth exceeds 100"
           description: "Inspect producer and consumer throughput before adjusting concurrency."
+      - alert: NovaRiskDisagreement
+        expr: |
+          (
+            (
+              sum by (profile) (increase(novatrade_risk_v1_only_total{job="novatrade"}[5m]))
+              + sum by (profile) (increase(novatrade_risk_v2_only_total{job="novatrade"}[5m]))
+            )
+            / sum by (profile) (increase(novatrade_risk_comparisons_total{job="novatrade"}[5m]))
+          ) >= 0.10
+          and sum by (profile) (increase(novatrade_risk_comparisons_total{job="novatrade"}[5m])) >= 100
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Risk v1 and shadow v2 differ on at least 10% of fills"
+          description: "Review compare_risk by policy. Actual fills must still be recorded."
